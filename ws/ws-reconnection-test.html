@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>WebSocket Reconnect & Message Test</title>
+  <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      padding: 20px;
+      max-width: 900px;
+      margin: 0 auto;
+    }
+    .controls {
+      background: #f0f0f0;
+      padding: 20px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+    }
+    .section {
+      margin-bottom: 15px;
+    }
+    .section-title {
+      font-weight: bold;
+      margin-bottom: 8px;
+      color: #333;
+    }
+    button {
+      padding: 10px 20px;
+      margin: 5px;
+      font-size: 14px;
+      cursor: pointer;
+      border: none;
+      border-radius: 4px;
+      background: #4CAF50;
+      color: white;
+    }
+    button:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+    }
+    button.danger {
+      background: #f44336;
+    }
+    button.primary {
+      background: #2196F3;
+    }
+    input {
+      padding: 8px;
+      margin: 5px;
+      width: 300px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+    }
+    #log {
+      border: 1px solid #ddd;
+      padding: 15px;
+      height: 400px;
+      overflow-y: auto;
+      background: #1e1e1e;
+      color: #d4d4d4;
+      font-family: 'Courier New', monospace;
+      font-size: 13px;
+      line-height: 1.6;
+      border-radius: 8px;
+    }
+    .log-time {
+      color: #858585;
+    }
+    .log-success {
+      color: #4ec9b0;
+    }
+    .log-error {
+      color: #f48771;
+    }
+    .log-info {
+      color: #9cdcfe;
+    }
+    .log-warning {
+      color: #dcdcaa;
+    }
+    .status {
+      display: inline-block;
+      padding: 5px 10px;
+      border-radius: 4px;
+      margin-left: 10px;
+      font-weight: bold;
+    }
+    .status-connected {
+      background: #4CAF50;
+      color: white;
+    }
+    .status-disconnected {
+      background: #f44336;
+      color: white;
+    }
+  </style>
+</head>
+<body>
+<h1>WebSocket Reconnect & Message Test</h1>
+
+<div class="controls">
+  <div class="section">
+    <div class="section-title">Configuration</div>
+    <input id="url" value="ws://localhost:8094/ws" placeholder="WebSocket URL">
+    <input id="username" value="driver123" placeholder="Username">
+    <input id="backendUrl" value="http://localhost:8094/api/test/trigger" placeholder="Backend Trigger URL">
+  </div>
+
+  <div class="section">
+    <div class="section-title">1. Connection <span id="status" class="status status-disconnected">DISCONNECTED</span></div>
+    <button id="connectBtn" onclick="connect()">Connect</button>
+    <button id="disconnectBtn" class="danger" onclick="disconnect()" disabled>Disconnect</button>
+  </div>
+
+  <div class="section">
+    <div class="section-title">2. Subscribe to Channels</div>
+    <button id="sub1Btn" onclick="subscribe(1)" disabled>Subscribe Channel 1</button>
+    <button id="sub2Btn" onclick="subscribe(2)" disabled>Subscribe Channel 2</button>
+    <button id="sub3Btn" onclick="subscribe(3)" disabled>Subscribe Channel 3</button>
+  </div>
+
+  <div class="section">
+    <div class="section-title">3. Trigger Backend (while disconnected)</div>
+    <button class="primary" onclick="triggerBackend()">Trigger Backend Messages</button>
+  </div>
+
+  <div class="section">
+    <button onclick="clearLog()">Clear Log</button>
+  </div>
+</div>
+
+<h3>Activity Log</h3>
+<div id="log"></div>
+
+<script>
+  let client = null;
+  let ws = null;
+  let manualDisconnect = false;
+  let subscriptions = {}; // Track active subscriptions
+  let reconnectTimeout = null;
+
+  function log(msg, type = 'info') {
+    const time = new Date().toLocaleTimeString() + '.' + String(Date.now() % 1000).padStart(3, '0');
+    const logDiv = document.getElementById('log');
+    logDiv.innerHTML += `<div><span class="log-time">[${time}]</span> <span class="log-${type}">${msg}</span></div>`;
+    logDiv.scrollTop = logDiv.scrollHeight;
+  }
+
+  function clearLog() {
+    document.getElementById('log').innerHTML = '';
+  }
+
+  function updateStatus(connected) {
+    const status = document.getElementById('status');
+    if (connected) {
+      status.textContent = 'CONNECTED';
+      status.className = 'status status-connected';
+    } else {
+      status.textContent = 'DISCONNECTED';
+      status.className = 'status status-disconnected';
+    }
+
+    document.getElementById('connectBtn').disabled = connected;
+    document.getElementById('disconnectBtn').disabled = !connected;
+    document.getElementById('sub1Btn').disabled = !connected;
+    document.getElementById('sub2Btn').disabled = !connected;
+    document.getElementById('sub3Btn').disabled = !connected;
+  }
+
+  function connectStomp() {
+    const url = document.getElementById('url').value;
+
+    log('🔌 Creating WebSocket connection...', 'info');
+    ws = new WebSocket(url);
+    client = Stomp.over(ws);
+
+    client.heartbeat.outgoing = 5000;
+    client.heartbeat.incoming = 5000;
+    client.reconnect_delay = 1000;
+
+    client.debug = function(str) {
+      if (!str.includes('PING') && !str.includes('PONG')) {
+        console.log('STOMP: ' + str);
+      }
+    };
+
+    ws.onclose = function(event) {
+      log('🔌 WebSocket closed (code: ' + event.code + ')', 'warning');
+      updateStatus(false);
+
+      if (!manualDisconnect) {
+        log('⏳ Auto-reconnecting in 5 seconds...', 'warning');
+        reconnectTimeout = setTimeout(function() {
+          log('🔄 Attempting reconnection...', 'info');
+          connectStomp();
+        }, 5000);
+      }
+    };
+
+    ws.onerror = function() {
+      log('❌ WebSocket error', 'error');
+    };
+
+    log('📡 Connecting STOMP...', 'info');
+    client.connect(
+      {},
+      function(frame) {
+        log('✅ CONNECTED to server', 'success');
+        log('   Session ID: ' + frame.headers['session'], 'info');
+        updateStatus(true);
+
+        // Auto-resubscribe to previously subscribed channels
+        const channelsToResubscribe = Object.keys(subscriptions);
+        if (channelsToResubscribe.length > 0) {
+          log('🔄 Auto-resubscribing to ' + channelsToResubscribe.length + ' channel(s)...', 'info');
+          channelsToResubscribe.forEach(function(channel) {
+            resubscribe(parseInt(channel));
+          });
+        }
+      },
+      function(error) {
+        log('⚠️ Connection error: ' + (error.headers ? error.headers.message : error), 'error');
+      }
+    );
+  }
+
+  function connect() {
+    manualDisconnect = false;
+    connectStomp();
+  }
+
+  function disconnect() {
+    log('🛑 Manual disconnect initiated', 'warning');
+    manualDisconnect = true;
+
+    if (reconnectTimeout) {
+      clearTimeout(reconnectTimeout);
+      reconnectTimeout = null;
+    }
+
+    if (client) {
+      client.disconnect(function() {
+        log('✓ Disconnected successfully', 'info');
+        updateStatus(false);
+      });
+    }
+  }
+
+  function subscribe(channelNum) {
+    if (!client || !client.connected) {
+      log('❌ Cannot subscribe: Not connected', 'error');
+      return;
+    }
+
+    const username = document.getElementById('username').value;
+    const destination = '/queue/user.' + username + '.channel' + channelNum;
+
+    log('📬 Subscribing to Channel ' + channelNum + ' (' + destination + ')', 'info');
+
+    const sub = client.subscribe(destination, function(message) {
+      const data = JSON.parse(message.body);
+      log('📨 [Channel ' + channelNum + '] Message received: ' + JSON.stringify(data), 'success');
+    });
+
+    subscriptions[channelNum] = destination;
+    log('✅ Subscribed to Channel ' + channelNum, 'success');
+  }
+
+  function resubscribe(channelNum) {
+    if (!client || !client.connected) {
+      return;
+    }
+
+    const destination = subscriptions[channelNum];
+    log('🔄 Re-subscribing to Channel ' + channelNum + ' (' + destination + ')', 'info');
+
+    client.subscribe(destination, function(message) {
+      const data = JSON.parse(message.body);
+      log('📨 [Channel ' + channelNum + '] Message received: ' + JSON.stringify(data), 'success');
+    });
+
+    log('✅ Re-subscribed to Channel ' + channelNum, 'success');
+  }
+
+  function triggerBackend() {
+    const backendUrl = document.getElementById('backendUrl').value;
+    const username = document.getElementById('username').value;
+
+    log('🚀 Triggering backend to send messages...', 'info');
+
+    fetch(backendUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ username: username })
+    })
+      .then(response => {
+        if (response.ok) {
+          log('✅ Backend triggered successfully', 'success');
+        } else {
+          log('⚠️ Backend returned error: ' + response.status, 'error');
+        }
+      })
+      .catch(error => {
+        log('❌ Failed to trigger backend: ' + error.message, 'error');
+      });
+  }
+
+  log('🚀 WebSocket Reconnect Test Ready', 'info');
+  log('📝 Test Steps:', 'info');
+  log('   1. Click Connect', 'info');
+  log('   2. Subscribe to 2-3 channels', 'info');
+  log('   3. Click Disconnect', 'info');
+  log('   4. Click "Trigger Backend" (or send manually)', 'info');
+  log('   5. Wait for auto-reconnect (5s)', 'info');
+  log('   6. Messages should arrive!', 'info');
+</script>
+</body>
+</html>

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>STOMP WebSocket Test</title>
+</head>
+<body>
+<h3>STOMP WebSocket Test</h3>
+
+<button onclick="connect()">Connect</button>
+<button onclick="disconnect()">Disconnect</button>
+<button onclick="subscribe()">Subscribe</button>
+<button onclick="sendMessage()">Send Message</button>
+<br><br>
+
+<h4>Debug:</h4>
+<div id="debug" style="border:1px solid #ccc; padding:10px; height:400px; overflow-y:auto; font-family:monospace; white-space:pre-wrap;"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sockjs-client/1.6.1/sockjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/stomp.js/2.3.3/stomp.min.js"></script>
+
+<script>
+  let stompClient = null;
+
+  function connect() {
+    const socket = new WebSocket('ws://localhost:8094/ws');
+    stompClient = Stomp.over(socket);
+
+    // Enable heartbeat (ping-pong) - outgoing every 5s, incoming every 5s
+    stompClient.heartbeat.outgoing = 5000;
+    stompClient.heartbeat.incoming = 5000;
+
+    // Enable debug - must be set AFTER heartbeat configuration
+    stompClient.debug = function(str) {
+      const timestamp = new Date().toLocaleTimeString();
+      document.getElementById('debug').append('[' + timestamp + '] ' + str + "\n");
+      // Auto-scroll to bottom
+      document.getElementById('debug').scrollTop = document.getElementById('debug').scrollHeight;
+    };
+
+    stompClient.connect({}, function(frame) {
+      document.getElementById('debug').append('=== Connected successfully ===\n' + frame + '\n');
+    }, function(error) {
+      document.getElementById('debug').append('=== Connection Error ===\n' + error + '\n');
+    });
+  }
+
+  function disconnect() {
+    if (stompClient !== null) {
+      stompClient.disconnect();
+    }
+    document.getElementById('debug').append('Disconnected\n');
+  }
+
+  function subscribe() {
+    stompClient.subscribe('/topic/messages', function(message) {
+      document.getElementById('debug').append('Received: ' + message.body + '\n');
+    });
+  }
+
+  function sendMessage() {
+    stompClient.send("/app/message", {}, JSON.stringify({'content': 'Hello'}));
+  }
+</script>
+</body>
+</html>

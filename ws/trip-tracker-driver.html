@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Trip Tracker</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/stomp.js/2.3.3/stomp.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+      background: white;
+      border-radius: 16px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+      overflow: hidden;
+    }
+
+    .header {
+      background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
+      color: white;
+      padding: 24px;
+      text-align: center;
+    }
+
+    .header h1 {
+      font-size: 1.8em;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .status-badge {
+      display: inline-block;
+      padding: 6px 16px;
+      border-radius: 20px;
+      font-size: 0.85em;
+      font-weight: 600;
+    }
+
+    .status-disconnected {
+      background: #e74c3c;
+    }
+
+    .status-connected {
+      background: #27ae60;
+    }
+
+    .connection-panel {
+      padding: 24px;
+      border-bottom: 2px solid #ecf0f1;
+    }
+
+    .input-group {
+      margin-bottom: 16px;
+    }
+
+    .input-group label {
+      display: block;
+      font-weight: 600;
+      color: #2c3e50;
+      margin-bottom: 6px;
+      font-size: 0.9em;
+    }
+
+    .input-group input {
+      width: 100%;
+      padding: 12px;
+      border: 2px solid #ddd;
+      border-radius: 8px;
+      font-size: 1em;
+      transition: border-color 0.3s;
+    }
+
+    .input-group input:focus {
+      outline: none;
+      border-color: #667eea;
+    }
+
+    button {
+      padding: 12px 24px;
+      border: none;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s;
+      font-size: 1em;
+    }
+
+    .btn-primary {
+      background: #667eea;
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background: #5568d3;
+      transform: translateY(-1px);
+    }
+
+    .btn-danger {
+      background: #e74c3c;
+      color: white;
+    }
+
+    .btn-danger:hover {
+      background: #c0392b;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .trips-panel {
+      padding: 24px;
+    }
+
+    .trips-panel h2 {
+      color: #2c3e50;
+      margin-bottom: 20px;
+      font-size: 1.3em;
+    }
+
+    .trip-card {
+      background: #f8f9fa;
+      border-left: 4px solid #667eea;
+      padding: 16px;
+      margin-bottom: 12px;
+      border-radius: 8px;
+      animation: slideIn 0.3s ease;
+    }
+
+    @keyframes slideIn {
+      from {
+        opacity: 0;
+        transform: translateX(-20px);
+      }
+      to {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+
+    @keyframes pulse {
+      0% {
+        box-shadow: 0 0 0 0 rgba(52, 152, 219, 0.7);
+      }
+      50% {
+        box-shadow: 0 0 0 10px rgba(52, 152, 219, 0);
+      }
+      100% {
+        box-shadow: 0 0 0 0 rgba(52, 152, 219, 0);
+      }
+    }
+
+    .update-flash {
+      animation: pulse 0.6s ease-out;
+    }
+
+    .trip-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .trip-id {
+      font-weight: 700;
+      color: #2c3e50;
+      font-size: 1.1em;
+    }
+
+    .trip-status {
+      padding: 4px 12px;
+      border-radius: 12px;
+      font-size: 0.85em;
+      font-weight: 600;
+      color: white;
+    }
+
+    .status-REQUESTED { background: #f39c12; }
+    .status-ACCEPTED { background: #3498db; }
+    .status-STARTED { background: #9b59b6; }
+    .status-COMPLETED { background: #27ae60; }
+    .status-CANCELLED { background: #e74c3c; }
+    .status-UNKNOWN { background: #95a5a6; }
+    .status-PENDING { background: #e67e22; }
+    .status-IN_PROGRESS { background: #8e44ad; }
+    .status-ARRIVED { background: #16a085; }
+    .status-PICKED_UP { background: #2980b9; }
+
+    .trip-details {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      font-size: 0.9em;
+      color: #555;
+    }
+
+    .detail-item {
+      display: flex;
+      gap: 6px;
+    }
+
+    .detail-label {
+      font-weight: 600;
+      color: #2c3e50;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px;
+      color: #7f8c8d;
+    }
+
+    .timestamp {
+      font-size: 0.75em;
+      color: #95a5a6;
+      margin-top: 8px;
+    }
+
+    .location-panel {
+      padding: 24px;
+      background: #f8f9fa;
+      border-top: 2px solid #ecf0f1;
+    }
+
+    .location-panel h2 {
+      color: #2c3e50;
+      margin-bottom: 20px;
+      font-size: 1.3em;
+    }
+
+    .subscribed-trip {
+      background: white;
+      border: 2px solid #3498db;
+      padding: 20px;
+      margin-top: 16px;
+      border-radius: 12px;
+      animation: slideIn 0.3s ease;
+    }
+
+    .subscribed-trip-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      padding-bottom: 12px;
+      border-bottom: 2px solid #ecf0f1;
+    }
+
+    .subscribed-trip-title {
+      font-weight: 700;
+      color: #2c3e50;
+      font-size: 1.2em;
+    }
+
+    .unsubscribe-btn {
+      padding: 6px 16px;
+      background: #e74c3c;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85em;
+      font-weight: 600;
+    }
+
+    .unsubscribe-btn:hover {
+      background: #c0392b;
+    }
+
+    .status-section, .location-section {
+      margin-top: 16px;
+    }
+
+    .section-header {
+      font-weight: 600;
+      color: #34495e;
+      margin-bottom: 12px;
+      padding: 8px 12px;
+      background: #ecf0f1;
+      border-radius: 6px;
+    }
+
+    .location-card {
+      background: #f8f9fa;
+      border-left: 4px solid #27ae60;
+      padding: 16px;
+      margin-top: 12px;
+      border-radius: 8px;
+    }
+
+    .location-header {
+      font-weight: 700;
+      color: #27ae60;
+      margin-bottom: 12px;
+      font-size: 1.1em;
+    }
+
+    .location-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      font-size: 0.95em;
+    }
+
+    .location-item {
+      background: #f8f9fa;
+      padding: 10px;
+      border-radius: 6px;
+    }
+
+    .location-label {
+      font-size: 0.8em;
+      color: #7f8c8d;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 4px;
+    }
+
+    .location-value {
+      font-weight: 600;
+      color: #2c3e50;
+      font-size: 1.1em;
+    }
+
+    .tracking-badge {
+      display: inline-block;
+      padding: 4px 12px;
+      background: #27ae60;
+      color: white;
+      border-radius: 12px;
+      font-size: 0.85em;
+      font-weight: 600;
+      margin-left: 8px;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>🚗 Trip Tracker</h1>
+    <span id="connectionStatus" class="status-badge status-disconnected">Disconnected</span>
+  </div>
+
+  <div class="connection-panel">
+    <div class="input-group">
+      <label for="serverUrl">WebSocket Server URL</label>
+      <input type="text" id="serverUrl" value="ws://192.168.169.130/websocket-api/ws" placeholder="ws://your-server-ip/websocket-api/ws">
+    </div>
+
+    <div class="input-group">
+      <label for="userId">Your User ID (for receiving personal updates)</label>
+      <input type="text" id="userId" placeholder="user123">
+    </div>
+
+    <button id="connectBtn" class="btn-primary" onclick="connect()">Connect</button>
+    <button id="disconnectBtn" class="btn-danger" onclick="disconnect()" disabled>Disconnect</button>
+  </div>
+
+  <div class="trips-panel">
+    <h2>📍 Trip Updates</h2>
+    <div id="tripsList">
+      <div class="empty-state">
+        <p>Connect and enter your User ID to see trip updates</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="location-panel">
+    <h2>🎯 Detailed Trip Tracking</h2>
+    <p style="color: #7f8c8d; margin-bottom: 20px;">Your trips appear above. Click "Subscribe to Live Updates" to track real-time status and driver location for any trip.</p>
+    <div id="subscribedTrips"></div>
+  </div>
+</div>
+
+<script>
+  let stompClient = null;
+  let subscription = null;
+  let tripSubscriptions = new Map(); // Track {tripId: {status: sub, location: sub}}
+
+  function connect() {
+    const serverUrl = document.getElementById('serverUrl').value;
+    const userId = document.getElementById('userId').value;
+
+    if (!userId) {
+      alert('Please enter your User ID');
+      return;
+    }
+
+    // Create native WebSocket connection
+    const socket = new WebSocket(serverUrl);
+    stompClient = Stomp.over(socket);
+
+    // Disable debug logging
+    stompClient.debug = null;
+
+    // Connect to WebSocket
+    stompClient.connect({}, function(frame) {
+      console.log('Connected: ' + frame);
+      updateConnectionStatus(true);
+
+      // Subscribe to personal trip queue with userId in path
+      subscription = stompClient.subscribe(`/user/${userId}/queue/trip`, function(message) {
+        const tripUpdate = JSON.parse(message.body);
+        console.log('Received trip update:', tripUpdate);
+        displayTripUpdate(tripUpdate);
+      });
+
+      console.log(`Subscribed to /user/${userId}/queue/trip`);
+    }, function(error) {
+      console.error('Connection error:', error);
+      updateConnectionStatus(false);
+      alert('Failed to connect. Make sure the server is running and URL is correct.');
+    });
+  }
+
+  function disconnect() {
+    if (stompClient !== null) {
+      if (subscription) {
+        subscription.unsubscribe();
+      }
+      // Unsubscribe from all trip subscriptions
+      tripSubscriptions.forEach((subs) => {
+        if (subs.status) subs.status.unsubscribe();
+        if (subs.location) subs.location.unsubscribe();
+      });
+      tripSubscriptions.clear();
+
+      stompClient.disconnect();
+      updateConnectionStatus(false);
+      console.log('Disconnected');
+    }
+  }
+
+  function subscribeToTrip(tripId) {
+    if (!tripId) {
+      alert('Trip ID is required');
+      return;
+    }
+
+    if (tripSubscriptions.has(tripId)) {
+      alert('Already subscribed to this trip!');
+      return;
+    }
+
+    // Subscribe to BOTH status and location topics
+    const statusTopic = '/queue/trip/' + tripId + '/status';
+    const locationTopic = '/queue/trip/' + tripId + '/location';
+
+    // Subscribe to trip status updates
+    const statusSub = stompClient.subscribe(statusTopic, function(message) {
+      const statusUpdate = JSON.parse(message.body);
+      console.log('Received status update for trip:', tripId, statusUpdate);
+      displayTripStatus(tripId, statusUpdate);
+    });
+
+    // Subscribe to trip location updates
+    const locationSub = stompClient.subscribe(locationTopic, function(message) {
+      const locationUpdate = JSON.parse(message.body);
+      console.log('Received location update for trip:', tripId, locationUpdate);
+      displayTripLocation(tripId, locationUpdate);
+    });
+
+    // Store both subscriptions
+    tripSubscriptions.set(tripId, {
+      status: statusSub,
+      location: locationSub
+    });
+
+    console.log('Subscribed to status and location for trip:', tripId);
+
+    // Create trip container
+    createTripContainer(tripId);
+
+    // Update the subscribe button in the trip card
+    updateTripCardSubscription(tripId);
+  }
+
+  function updateTripCardSubscription(tripId) {
+    const tripCard = document.getElementById('trip-' + tripId);
+    if (tripCard) {
+      const buttonArea = tripCard.querySelector('.subscribe-area');
+      if (buttonArea) {
+        buttonArea.innerHTML = `
+                        <div style="text-align: center; padding: 8px; background: #d4edda; border-radius: 6px; color: #155724;">
+                            ✅ Subscribed to live updates
+                        </div>
+                    `;
+      }
+    }
+  }
+
+  function createTripContainer(tripId) {
+    const container = document.getElementById('subscribedTrips');
+
+    const tripDiv = document.createElement('div');
+    tripDiv.id = 'trip-container-' + tripId;
+    tripDiv.className = 'subscribed-trip';
+    tripDiv.innerHTML = `
+                <div class="subscribed-trip-header">
+                    <span class="subscribed-trip-title">🚗 Trip #${tripId}</span>
+                    <button class="unsubscribe-btn" onclick="unsubscribeFromTrip('${tripId}')">Unsubscribe</button>
+                </div>
+                <div class="status-section">
+                    <div class="section-header">📊 Status Updates</div>
+                    <div id="status-${tripId}">
+                        <div style="padding: 12px; color: #7f8c8d; font-style: italic;">Waiting for status updates...</div>
+                    </div>
+                </div>
+                <div class="location-section">
+                    <div class="section-header">📍 Driver Location</div>
+                    <div id="location-${tripId}">
+                        <div style="padding: 12px; color: #7f8c8d; font-style: italic;">Waiting for location updates...</div>
+                    </div>
+                </div>
+            `;
+
+    container.appendChild(tripDiv);
+  }
+
+  function unsubscribeFromTrip(tripId) {
+    const subs = tripSubscriptions.get(tripId);
+    if (subs) {
+      if (subs.status) subs.status.unsubscribe();
+      if (subs.location) subs.location.unsubscribe();
+      tripSubscriptions.delete(tripId);
+    }
+
+    const container = document.getElementById('trip-container-' + tripId);
+    if (container) {
+      container.remove();
+    }
+
+    // Update the trip card button if it exists
+    const tripCard = document.getElementById('trip-' + tripId);
+    if (tripCard) {
+      const buttonArea = tripCard.querySelector('.subscribe-area');
+      if (buttonArea) {
+        buttonArea.innerHTML = `
+                        <button class="btn-primary" style="width: 100%;" onclick="subscribeToTrip('${tripId}')">
+                            📡 Subscribe to Live Updates
+                        </button>
+                    `;
+      }
+    }
+
+    console.log('Unsubscribed from trip:', tripId);
+  }
+
+  function displayTripStatus(tripId, status) {
+    const statusDiv = document.getElementById('status-' + tripId);
+    if (!statusDiv) return;
+
+    // Normalize status data
+    const statusData = normalizeTripData(status);
+
+    statusDiv.innerHTML = `
+                <div class="trip-card" style="margin: 0;">
+                    <div class="trip-header">
+                        <span class="trip-status status-${statusData.tripStatus}">${statusData.tripStatus}</span>
+                    </div>
+                    <div class="trip-details">
+                        <div class="detail-item">
+                            <span class="detail-label">Trip ID:</span>
+                            <span>${statusData.tripId}</span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">Request ID:</span>
+                            <span>${statusData.tripRequestId}</span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">User ID:</span>
+                            <span>${statusData.userId}</span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">Driver ID:</span>
+                            <span>${statusData.driverId}</span>
+                        </div>
+                    </div>
+                    <div class="timestamp">Updated: ${new Date().toLocaleString()}</div>
+                </div>
+            `;
+
+    // Add flash effect
+    statusDiv.classList.add('update-flash');
+    setTimeout(() => statusDiv.classList.remove('update-flash'), 600);
+  }
+
+  function displayTripLocation(tripId, location) {
+    const locationDiv = document.getElementById('location-' + tripId);
+    if (!locationDiv) return;
+
+    // Normalize location data
+    const locationData = normalizeLocationData(location);
+
+    locationDiv.innerHTML = `
+                <div class="location-card" style="margin: 0;">
+                    <div class="location-grid">
+                        <div class="location-item">
+                            <div class="location-label">Driver ID</div>
+                            <div class="location-value">${locationData.driverId}</div>
+                        </div>
+                        <div class="location-item">
+                            <div class="location-label">Speed</div>
+                            <div class="location-value">${locationData.speed}</div>
+                        </div>
+                        <div class="location-item">
+                            <div class="location-label">Latitude</div>
+                            <div class="location-value">${locationData.latitude}</div>
+                        </div>
+                        <div class="location-item">
+                            <div class="location-label">Longitude</div>
+                            <div class="location-value">${locationData.longitude}</div>
+                        </div>
+                        <div class="location-item">
+                            <div class="location-label">Accuracy</div>
+                            <div class="location-value">${locationData.accuracy}</div>
+                        </div>
+                        <div class="location-item">
+                            <div class="location-label">Last Update</div>
+                            <div class="location-value">${new Date().toLocaleTimeString()}</div>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+    // Add flash effect
+    locationDiv.classList.add('update-flash');
+    setTimeout(() => locationDiv.classList.remove('update-flash'), 600);
+  }
+
+  // Helper function to normalize location data
+  function normalizeLocationData(data) {
+    const locationContext = data.location_context || data.locationContext || {};
+
+    return {
+      driverId: data.driver_id || data.participant_id || data.driverId || 'N/A',
+      latitude: data.latitude || data.lat || 'N/A',
+      longitude: data.longitude || data.lng || 'N/A',
+      speed: formatSpeed(data.speed || locationContext.speed),
+      accuracy: formatAccuracy(data.accuracy || locationContext.accuracy)
+    };
+  }
+
+  // Helper functions for formatting
+  function formatSpeed(speed) {
+    if (speed === null || speed === undefined) return 'N/A';
+    return `${speed} km/h`;
+  }
+
+  function formatAccuracy(accuracy) {
+    if (accuracy === null || accuracy === undefined) return 'N/A';
+    return `${accuracy}m`;
+  }
+
+  function updateConnectionStatus(connected) {
+    const statusBadge = document.getElementById('connectionStatus');
+    const connectBtn = document.getElementById('connectBtn');
+    const disconnectBtn = document.getElementById('disconnectBtn');
+
+    if (connected) {
+      statusBadge.textContent = 'Connected';
+      statusBadge.className = 'status-badge status-connected';
+      connectBtn.disabled = true;
+      disconnectBtn.disabled = false;
+    } else {
+      statusBadge.textContent = 'Disconnected';
+      statusBadge.className = 'status-badge status-disconnected';
+      connectBtn.disabled = false;
+      disconnectBtn.disabled = true;
+    }
+  }
+
+  function displayTripUpdate(trip) {
+    const tripsList = document.getElementById('tripsList');
+
+    // Remove empty state if exists
+    const emptyState = tripsList.querySelector('.empty-state');
+    if (emptyState) {
+      emptyState.remove();
+    }
+
+    // Normalize trip data (handle both snake_case and camelCase)
+    const tripData = normalizeTripData(trip);
+
+    // Check if trip card already exists
+    let tripCard = document.getElementById('trip-' + tripData.tripId);
+    const isNew = !tripCard;
+
+    if (!tripCard) {
+      // Create new trip card
+      tripCard = document.createElement('div');
+      tripCard.id = 'trip-' + tripData.tripId;
+      tripCard.className = 'trip-card';
+      tripsList.insertBefore(tripCard, tripsList.firstChild);
+    }
+
+    // Check if already subscribed
+    const isSubscribed = tripSubscriptions.has(tripData.tripId);
+
+    // Update trip card content
+    tripCard.innerHTML = `
+                <div class="trip-header">
+                    <span class="trip-id">Trip #${tripData.tripId}</span>
+                    <span class="trip-status status-${tripData.tripStatus}">${tripData.tripStatus}</span>
+                </div>
+                <div class="trip-details">
+                    <div class="detail-item">
+                        <span class="detail-label">Request ID:</span>
+                        <span>${tripData.tripRequestId}</span>
+                    </div>
+                    <div class="detail-item">
+                        <span class="detail-label">User ID:</span>
+                        <span>${tripData.userId}</span>
+                    </div>
+                    <div class="detail-item">
+                        <span class="detail-label">Driver ID:</span>
+                        <span>${tripData.driverId}</span>
+                    </div>
+                </div>
+                <div class="timestamp">Updated: ${new Date().toLocaleString()}</div>
+                <div class="subscribe-area" style="margin-top: 12px;">
+                    ${!isSubscribed ? `
+                        <button class="btn-primary" style="width: 100%;" onclick="subscribeToTrip('${tripData.tripId}')">
+                            📡 Subscribe to Live Updates
+                        </button>
+                    ` : `
+                        <div style="text-align: center; padding: 8px; background: #d4edda; border-radius: 6px; color: #155724;">
+                            ✅ Subscribed to live updates
+                        </div>
+                    `}
+                </div>
+            `;
+
+    // Add flash effect for updates (not for new cards)
+    if (!isNew) {
+      tripCard.classList.add('update-flash');
+      setTimeout(() => tripCard.classList.remove('update-flash'), 600);
+    }
+  }
+
+  // Helper function to normalize trip data from snake_case or camelCase
+  function normalizeTripData(data) {
+    return {
+      tripId: data.trip_id || data.tripId || 'N/A',
+      tripRequestId: data.trip_request_id || data.tripRequestId || 'N/A',
+      tripStatus: data.trip_status || data.tripStatus || 'UNKNOWN',
+      userId: data.user_id || data.userId || 'N/A',
+      driverId: data.driver_id || data.driverId || 'N/A'
+    };
+  }
+
+  // Handle page unload
+  window.addEventListener('beforeunload', function() {
+    if (stompClient !== null) {
+      stompClient.disconnect();
+    }
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Driver - Real-time Rides</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px;
+      background: #f5f5f5;
+    }
+
+    .header {
+      background: white;
+      padding: 20px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .driver-info {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+    }
+
+    .driver-avatar {
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      background: #28a745;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-weight: bold;
+    }
+
+    .connection-controls {
+      display: flex;
+      gap: 10px;
+    }
+
+    button {
+      padding: 8px 16px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: 500;
+    }
+
+    .btn-connect { background: #007bff; color: white; }
+    .btn-disconnect { background: #6c757d; color: white; }
+    .btn-accept { background: #28a745; color: white; }
+    .btn-reject { background: #dc3545; color: white; }
+    .btn-counter { background: #6f42c1; color: white; }
+
+    button:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+    }
+
+    .status {
+      padding: 10px;
+      border-radius: 4px;
+      margin-bottom: 20px;
+      font-weight: bold;
+    }
+
+    .status.connected { background: #d4edda; color: #155724; }
+    .status.disconnected { background: #f8d7da; color: #721c24; }
+
+    .rides-container {
+      background: white;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+
+    .ride-card {
+      border: 1px solid #dee2e6;
+      border-radius: 8px;
+      padding: 20px;
+      margin-bottom: 15px;
+      background: #f8f9fa;
+      transition: all 0.3s;
+    }
+
+    .ride-card:hover {
+      box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+
+    .ride-card.new-ride {
+      border-color: #28a745;
+      background: #d4edda;
+      animation: pulse 2s infinite;
+    }
+
+    .ride-card.session-won {
+      border-color: #ffc107;
+      background: #fff3cd;
+      animation: celebrate 3s ease-in-out;
+    }
+
+    .ride-card.session-lost {
+      border-color: #dc3545;
+      background: #f8d7da;
+      opacity: 0.7;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.8; }
+    }
+
+    @keyframes celebrate {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.02); }
+    }
+
+    .ride-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 15px;
+    }
+
+    .passenger-name {
+      font-size: 18px;
+      font-weight: bold;
+      color: #2d3748;
+    }
+
+    .fare-amount {
+      font-size: 24px;
+      font-weight: bold;
+      color: #28a745;
+    }
+
+    .fare-amount.won {
+      color: #ffc107;
+    }
+
+    .ride-details {
+      margin-bottom: 15px;
+      color: #666;
+    }
+
+    .ride-actions {
+      display: flex;
+      gap: 10px;
+    }
+
+    .ride-status {
+      display: inline-block;
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: bold;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+
+    .status-won { background: #fff3cd; color: #856404; }
+    .status-lost { background: #f8d7da; color: #721c24; }
+    .status-pending { background: #fff3cd; color: #856404; }
+    .status-counter { background: #e3f2fd; color: #0c5460; }
+    .status-accept { background: #d4edda; color: #155724; }
+    .status-reject { background: #f8d7da; color: #721c24; }
+    .status-expired { background: #6c757d; color: white; }
+
+    .counter-form {
+      display: none;
+      margin-top: 10px;
+      padding: 15px;
+      background: white;
+      border-radius: 4px;
+      border: 1px solid #dee2e6;
+    }
+
+    .counter-form.active {
+      display: block;
+    }
+
+    .form-row {
+      display: flex;
+      gap: 10px;
+      align-items: end;
+    }
+
+    input[type="number"] {
+      width: 100px;
+    }
+
+    textarea {
+      flex: 1;
+      min-height: 40px;
+      resize: vertical;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px;
+      color: #666;
+    }
+
+    .celebration-modal {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.8);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 1000;
+    }
+
+    .celebration-content {
+      background: white;
+      padding: 40px;
+      border-radius: 10px;
+      text-align: center;
+      max-width: 400px;
+    }
+
+    .celebration-content h2 {
+      color: #28a745;
+      margin-bottom: 20px;
+    }
+
+    .celebration-close {
+      background: #28a745;
+      color: white;
+      padding: 10px 20px;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      margin-top: 20px;
+    }
+  </style>
+</head>
+<body>
+<div class="header">
+  <div class="driver-info">
+    <div class="driver-avatar" id="driver-avatar">D</div>
+    <div>
+      <h3 id="driver-name">Mike Driver</h3>
+      <p>Rating: <span id="driver-rating">4.8</span>/5.0</p>
+    </div>
+  </div>
+  <div class="connection-controls">
+    <select id="driver-select" onchange="switchDriver()">
+      <option value="767993395948937216">767993395948937216</option>
+      <option value="driver2">driver2</option>
+      <option value="driver3">driver3</option>
+    </select>
+    <button class="btn-connect" id="connect-btn" onclick="connect()">Connect</button>
+    <button class="btn-disconnect" id="disconnect-btn" onclick="disconnect()" disabled>Disconnect</button>
+  </div>
+</div>
+
+<div id="connection-status" class="status disconnected">
+  Disconnected - Connect to receive live ride requests
+</div>
+
+<div class="rides-container">
+  <h2>Available Rides (<span id="rides-count">0</span>)</h2>
+
+  <div id="rides-list">
+    <div class="empty-state">
+      <h3>No Rides Available</h3>
+      <p>Connect to WebSocket to receive real-time ride notifications</p>
+    </div>
+  </div>
+</div>
+
+<!-- Celebration Modal -->
+<div id="celebration-modal" class="celebration-modal">
+  <div class="celebration-content">
+    <h2>🎉 Congratulations!</h2>
+    <p id="celebration-message">You won the ride!</p>
+    <p><strong>Final Fare:</strong> <span id="celebration-currency">$</span><span id="celebration-fare">0.00</span></p>
+    <button class="celebration-close" onclick="closeCelebrationModal()">Awesome!</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/stomp.js/2.3.3/stomp.min.js"></script>
+
+<script>
+  let stompClient = null;
+  let connected = false;
+  let currentDriver = '767993395948937216';
+  let availableRides = [];
+
+  const DRIVER_DATA = {
+    '767993395948937216': { name: 'navid', avatar: 'M', rating: 4.8 },
+    'driver2': { name: 'muntakim', avatar: 'S', rating: 4.6 },
+    'driver3': { name: 'imran', avatar: 'A', rating: 4.9 }
+  };
+
+  function switchDriver() {
+    if (connected) disconnect();
+
+    currentDriver = document.getElementById('driver-select').value;
+    const driver = DRIVER_DATA[currentDriver];
+
+    document.getElementById('driver-avatar').textContent = driver.avatar;
+    document.getElementById('driver-name').textContent = driver.name;
+    document.getElementById('driver-rating').textContent = driver.rating;
+
+    availableRides = [];
+    updateRidesDisplay();
+  }
+
+  function connect() {
+    const socket = new WebSocket('ws://localhost:8094/ws');
+    // const socket = new WebSocket('ws://localhost:8094/ws');
+    stompClient = Stomp.over(socket);
+    // stompClient.debug = function(str) {
+    //   console.log('STOMP: ' + str);
+    // };
+
+    stompClient.connect({}, function(frame) {
+      connected = true;
+      updateConnectionStatus(true);
+
+      // stompClient.subscribe(`/queue/user/${currentDriver}/bid`, function(message) {
+      //   const notification = JSON.parse(message.body);
+      //   handleBidNotification(notification);
+      // });
+
+      stompClient.subscribe(`/queue/user.${currentDriver}.bid`, function(message) {
+        const notification = JSON.parse(message.body);
+        handleBidNotification(notification);
+        console.log('Bid notification received:', notification);
+      });
+
+      // stompClient.subscribe('/queue/bid', function(message) {
+      //   const notification = JSON.parse(message.body);
+      //   handleBidNotification(notification);
+      // });
+
+      console.log(`Connected and subscribed as ${currentDriver}`);
+
+    }, function(error) {
+      connected = false;
+      updateConnectionStatus(false);
+      console.error('Connection error:', error);
+    });
+  }
+
+  function disconnect() {
+    if (stompClient) {
+      stompClient.disconnect();
+      connected = false;
+      updateConnectionStatus(false);
+      availableRides = [];
+      updateRidesDisplay();
+    }
+  }
+
+  function updateConnectionStatus(isConnected) {
+    const status = document.getElementById('connection-status');
+    const connectBtn = document.getElementById('connect-btn');
+    const disconnectBtn = document.getElementById('disconnect-btn');
+
+    if (isConnected) {
+      status.className = 'status connected';
+      status.textContent = 'Connected - Listening for ride requests';
+      connectBtn.disabled = true;
+      disconnectBtn.disabled = false;
+    } else {
+      status.className = 'status disconnected';
+      status.textContent = 'Disconnected - Connect to receive live ride requests';
+      connectBtn.disabled = false;
+      disconnectBtn.disabled = true;
+    }
+  }
+
+  function handleBidNotification(notification) {
+    console.log('Bid notification received:', notification);
+
+    if (notification.event_type === 'NEW_SESSION_AVAILABLE') {
+      if (notification.payload && notification.payload.active_sessions) {
+        availableRides = notification.payload.active_sessions;
+        updateRidesDisplay();
+        showNewRideAlert();
+        console.log(`New ride available! ${availableRides.length} total rides`);
+      }
+    } else if (notification.event_type === 'BID_UPDATED') {
+      console.log('Bid updated');
+      if (notification.payload && notification.payload.active_sessions) {
+        availableRides = notification.payload.active_sessions;
+        updateRidesDisplay();
+      }
+    } else if (notification.event_type === 'SESSION_CANCELLED') {
+      if (notification.session_id) {
+        availableRides = availableRides.filter(ride => ride.session_id !== notification.session_id);
+        updateRidesDisplay();
+        console.log('Session cancelled, updated rides list');
+      }
+    } else if (notification.event_type === 'SESSION_WON') {
+      // Driver won the session
+      console.log('Session won!', notification);
+
+      // if (notification.payload && notification.payload.active_sessions) {
+      const wonSession = notification.payload.active_sessions.find(session =>
+        session.session_id === notification.session_id
+      );
+      // if (wonSession) {
+      showCelebrationModal(wonSession);
+      markSessionAsWon(notification.session_id);
+
+      // Remove won session from available rides after celebration
+      setTimeout(() => {
+        availableRides = availableRides.filter(ride => ride.session_id !== notification.session_id);
+        updateRidesDisplay();
+      }, 5000);
+      // }
+      // }
+      showSessionWonAlert();
+    } else if (notification.event_type === 'SESSION_COMPLETED_OTHER_SELECTED') {
+      // Another driver was selected
+      console.log('Session completed - another driver selected', notification);
+      if (notification.session_id) {
+        markSessionAsLost(notification.session_id);
+
+        // Remove lost session after showing status
+        setTimeout(() => {
+          availableRides = availableRides.filter(ride => ride.session_id !== notification.session_id);
+          updateRidesDisplay();
+        }, 3000);
+      }
+      showSessionLostAlert();
+    }
+  }
+
+  function showNewRideAlert() {
+    document.title = '🔥 NEW RIDE! - Driver';
+    setTimeout(() => {
+      document.title = 'Driver - Real-time Rides';
+    }, 3000);
+  }
+
+  function showSessionWonAlert() {
+    document.title = '🎉 YOU WON! - Driver';
+    setTimeout(() => {
+      document.title = 'Driver - Real-time Rides';
+    }, 5000);
+  }
+
+  function showSessionLostAlert() {
+    document.title = '😔 Session Lost - Driver';
+    setTimeout(() => {
+      document.title = 'Driver - Real-time Rides';
+    }, 3000);
+  }
+
+  function showCelebrationModal(wonSession) {
+    const modal = document.getElementById('celebration-modal');
+    const fareElement = document.getElementById('celebration-fare');
+    const currencyElement = document.getElementById('celebration-currency');
+    const messageElement = document.getElementById('celebration-message');
+
+    const currencySymbol = wonSession.currency === 'BDT' ? '৳' : '$';
+    currencyElement.textContent = currencySymbol;
+    fareElement.textContent = wonSession.current_bid?.amount || wonSession.initial_fare || '0.00';
+    messageElement.textContent = `You won the ride with ${wonSession.user?.full_name || 'the passenger'}!`;
+
+    modal.style.display = 'flex';
+  }
+
+  function closeCelebrationModal() {
+    document.getElementById('celebration-modal').style.display = 'none';
+  }
+
+  function markSessionAsWon(sessionId) {
+    const rideCard = document.getElementById(`ride-${sessionId}`);
+    if (rideCard) {
+      rideCard.classList.remove('new-ride');
+      rideCard.classList.add('session-won');
+
+      // Add won status badge
+      const statusBadge = document.createElement('div');
+      statusBadge.className = 'ride-status status-won';
+      statusBadge.textContent = 'WON';
+      rideCard.insertBefore(statusBadge, rideCard.firstChild);
+
+      // Update fare color
+      const fareAmount = rideCard.querySelector('.fare-amount');
+      if (fareAmount) fareAmount.classList.add('won');
+
+      // Disable actions
+      const actions = rideCard.querySelectorAll('.ride-actions button');
+      actions.forEach(btn => btn.disabled = true);
+    }
+  }
+
+  function markSessionAsLost(sessionId) {
+    const rideCard = document.getElementById(`ride-${sessionId}`);
+    if (rideCard) {
+      rideCard.classList.remove('new-ride');
+      rideCard.classList.add('session-lost');
+
+      // Add lost status badge
+      const statusBadge = document.createElement('div');
+      statusBadge.className = 'ride-status status-lost';
+      statusBadge.textContent = 'LOST';
+      rideCard.insertBefore(statusBadge, rideCard.firstChild);
+
+      // Disable actions
+      const actions = rideCard.querySelectorAll('.ride-actions button');
+      actions.forEach(btn => btn.disabled = true);
+    }
+  }
+
+  function updateRidesDisplay() {
+    const ridesList = document.getElementById('rides-list');
+    const ridesCount = document.getElementById('rides-count');
+
+    ridesCount.textContent = availableRides.length;
+
+    if (availableRides.length === 0) {
+      ridesList.innerHTML = `
+          <div class="empty-state">
+            <h3>No Rides Available</h3>
+            <p>${connected ? 'Waiting for new ride requests...' : 'Connect to receive ride notifications'}</p>
+          </div>
+        `;
+      return;
+    }
+
+    ridesList.innerHTML = '';
+
+    availableRides.forEach((session) => {
+      const rideCard = document.createElement('div');
+      rideCard.className = 'ride-card new-ride';
+      rideCard.id = `ride-${session.session_id}`;
+
+      const bidId = session.current_bid?.bid_id || session.session_id;
+      const bidAmount = session.current_bid?.amount || session.initial_fare || '25.00';
+      const passengerName = session.user?.full_name || 'Passenger';
+      const currencySymbol = session.currency === 'BDT' ? '৳' : '$';
+      const timeToPickup = session.current_bid?.time_to_pick_up;
+      const distanceToPickup = session.current_bid?.distance_to_pick_up;
+
+      rideCard.innerHTML = `
+          <div class="ride-header">
+            <div class="passenger-name">${passengerName}</div>
+            <div class="fare-amount">${currencySymbol}${bidAmount}</div>
+          </div>
+
+          <div class="ride-details">
+            <div><strong>Pickup:</strong> ${session.pickup?.address || 'Times Square, NY'}</div>
+            <div><strong>Destination:</strong> ${session.destination?.address || 'Central Park, NY'}</div>
+            ${timeToPickup ? `<div><strong>Arrival Time:</strong> ${timeToPickup} min</div>` : ''}
+            ${distanceToPickup ? `<div><strong>Distance:</strong> ${distanceToPickup.toFixed(1)} km</div>` : ''}
+            <div><strong>Expires:</strong> ${session.session_timeout_at ? new Date(session.session_timeout_at).toLocaleTimeString() : 'N/A'}</div>
+          </div>
+
+          <div class="ride-actions">
+            <button class="btn-accept" onclick="sendBidAction('${bidId}', 'ACCEPT')">Accept</button>
+            <button class="btn-reject" onclick="sendBidAction('${bidId}', 'REJECT')">Pass</button>
+            <button class="btn-counter" onclick="showCounterForm('${session.session_id}')">Counter</button>
+          </div>
+
+          <div class="counter-form" id="counter-${session.session_id}">
+            <div class="form-row">
+              <div>
+                <label>Your Bid ($):</label>
+                <input type="number" id="amount-${session.session_id}" step="0.01" placeholder="${(parseFloat(bidAmount) - 2).toFixed(2)}">
+              </div>
+              <div>
+                <label>Message:</label>
+                <textarea id="msg-${session.session_id}" placeholder="Hi! I can be there in 5 minutes..."></textarea>
+              </div>
+              <div>
+                <button class="btn-counter" onclick="sendCounterBid('${bidId}', '${session.session_id}')">Submit</button>
+              </div>
+            </div>
+          </div>
+        `;
+
+      ridesList.appendChild(rideCard);
+
+      setTimeout(() => {
+        rideCard.classList.remove('new-ride');
+      }, 3000);
+    });
+  }
+
+  function showCounterForm(sessionId) {
+    document.querySelectorAll('.counter-form').forEach(form => {
+      form.classList.remove('active');
+    });
+    document.getElementById(`counter-${sessionId}`).classList.add('active');
+  }
+
+  function sendBidAction(bidId, action) {
+    if (!connected) {
+      alert('Please connect first');
+      return;
+    }
+
+    const payload = {
+      action: action,
+      message: `Driver ${action} from interface`
+    };
+
+    stompClient.send(`/app/bid/${bidId}/action/${currentDriver}`, {}, JSON.stringify(payload));
+    console.log(`Sent ${action} for bid ${bidId}`);
+
+    if (action === 'ACCEPT') {
+      alert('Ride accepted! Waiting for passenger response.');
+    } else if (action === 'REJECT') {
+      alert('Ride passed.');
+    }
+  }
+
+  function sendCounterBid(bidId, sessionId) {
+    if (!connected) {
+      alert('Please connect first');
+      return;
+    }
+
+    const amount = document.getElementById(`amount-${sessionId}`).value;
+    const message = document.getElementById(`msg-${sessionId}`).value;
+
+    if (!amount) {
+      alert('Please enter a bid amount');
+      return;
+    }
+
+    const payload = {
+      action: 'COUNTER',
+      counter_amount: parseFloat(amount),
+      message: message || `Counter bid: $${amount}`
+    };
+
+    stompClient.send(`/app/bid/${bidId}/action/${currentDriver}`, {}, JSON.stringify(payload));
+    console.log(`Sent counter bid: $${amount}`);
+
+    alert(`Counter bid submitted: $${amount}`);
+    document.getElementById(`counter-${sessionId}`).classList.remove('active');
+  }
+
+  document.addEventListener('DOMContentLoaded', switchDriver);
+</script>
+</body>
+</html>

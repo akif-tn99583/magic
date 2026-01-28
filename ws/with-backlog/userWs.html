@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Passenger - My Session</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px;
+      background: #f5f5f5;
+    }
+
+    .header {
+      background: white;
+      padding: 20px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .user-info {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+    }
+
+    .user-avatar {
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      background: #007bff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-weight: bold;
+    }
+
+    .connection-controls {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    button {
+      padding: 8px 16px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: 500;
+    }
+
+    .btn-connect {
+      background: #007bff;
+      color: white;
+    }
+
+    .btn-disconnect {
+      background: #6c757d;
+      color: white;
+    }
+
+    .btn-accept {
+      background: #28a745;
+      color: white;
+    }
+
+    .btn-reject {
+      background: #dc3545;
+      color: white;
+    }
+
+    .btn-counter {
+      background: #6f42c1;
+      color: white;
+    }
+
+    button:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+    }
+
+    .status {
+      padding: 10px;
+      border-radius: 4px;
+      margin-bottom: 20px;
+      font-weight: bold;
+    }
+
+    .status.connected {
+      background: #d4edda;
+      color: #155724;
+    }
+
+    .status.disconnected {
+      background: #f8d7da;
+      color: #721c24;
+    }
+
+    .session-container {
+      background: white;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+      margin-bottom: 20px;
+    }
+
+    .session-info {
+      background: #e3f2fd;
+      padding: 15px;
+      border-radius: 4px;
+      margin-bottom: 20px;
+    }
+
+    .session-info.completed {
+      background: #d4edda;
+      border: 2px solid #28a745;
+    }
+
+    .session-detail {
+      display: inline-block;
+      margin-right: 20px;
+      margin-bottom: 10px;
+    }
+
+    .session-detail strong {
+      color: #333;
+    }
+
+    .completion-banner {
+      background: #28a745;
+      color: white;
+      padding: 20px;
+      border-radius: 8px;
+      text-align: center;
+      margin-bottom: 20px;
+      display: none;
+    }
+
+    .completion-banner.show {
+      display: block;
+      animation: slideDown 0.5s ease-out;
+    }
+
+    @keyframes slideDown {
+      from {
+        transform: translateY(-100%);
+        opacity: 0;
+      }
+      to {
+        transform: translateY(0);
+        opacity: 1;
+      }
+    }
+
+    .completion-banner h2 {
+      margin: 0 0 10px 0;
+      font-size: 24px;
+    }
+
+    .completion-banner p {
+      margin: 5px 0;
+      font-size: 16px;
+    }
+
+    .selected-driver-info {
+      background: #fff3cd;
+      border: 2px solid #ffc107;
+      border-radius: 8px;
+      padding: 20px;
+      margin: 15px 0;
+      display: none;
+    }
+
+    .selected-driver-info.show {
+      display: block;
+    }
+
+    .selected-driver-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 15px;
+    }
+
+    .selected-driver-name {
+      font-size: 20px;
+      font-weight: bold;
+      color: #856404;
+    }
+
+    .final-fare {
+      font-size: 28px;
+      font-weight: bold;
+      color: #28a745;
+    }
+
+    .drivers-list {
+      background: white;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    }
+
+    .driver-card {
+      border: 1px solid #dee2e6;
+      border-radius: 8px;
+      padding: 20px;
+      margin-bottom: 15px;
+      background: #f8f9fa;
+      transition: all 0.3s;
+    }
+
+    .driver-card.new-bid {
+      border-color: #007bff;
+      background: #e3f2fd;
+      animation: pulse 2s infinite;
+    }
+
+    .driver-card.selected-driver {
+      border-color: #28a745;
+      background: #d4edda;
+    }
+
+    .driver-card.not-selected {
+      opacity: 0.5;
+      background: #f8f9fa;
+    }
+
+    @keyframes pulse {
+      0%, 100% {
+        opacity: 1;
+      }
+      50% {
+        opacity: 0.8;
+      }
+    }
+
+    .driver-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 15px;
+    }
+
+    .driver-name {
+      font-size: 18px;
+      font-weight: bold;
+      color: #2d3748;
+    }
+
+    .bid-amount {
+      font-size: 24px;
+      font-weight: bold;
+      color: #007bff;
+    }
+
+    .bid-amount.final {
+      color: #28a745;
+    }
+
+    .driver-details {
+      margin-bottom: 15px;
+      color: #666;
+    }
+
+    .bid-status {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: bold;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+
+    .status-pending {
+      background: #fff3cd;
+      color: #856404;
+    }
+
+    .status-accepted {
+      background: #d4edda;
+      color: #155724;
+    }
+
+    .status-rejected {
+      background: #f8d7da;
+      color: #721c24;
+    }
+
+    .status-selected {
+      background: #28a745;
+      color: white;
+    }
+
+    .bid-actions {
+      display: flex;
+      gap: 10px;
+    }
+
+    .counter-form {
+      display: none;
+      margin-top: 10px;
+      padding: 15px;
+      background: white;
+      border-radius: 4px;
+      border: 1px solid #dee2e6;
+    }
+
+    .counter-form.active {
+      display: block;
+    }
+
+    .form-row {
+      display: flex;
+      gap: 10px;
+      align-items: end;
+    }
+
+    input[type="number"] {
+      width: 100px;
+    }
+
+    textarea {
+      flex: 1;
+      min-height: 40px;
+      resize: vertical;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px;
+      color: #666;
+    }
+
+    .refresh-countdown {
+      background: #17a2b8;
+      color: white;
+      padding: 15px;
+      border-radius: 8px;
+      text-align: center;
+      margin-top: 20px;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+<div class="header">
+  <div class="user-info">
+    <div class="user-avatar" id="user-avatar">P</div>
+    <div>
+      <h3 id="user-name">John Passenger</h3>
+      <p>Looking for rides</p>
+    </div>
+  </div>
+  <div class="connection-controls">
+    <select id="user-select" onchange="switchUser()">
+      <option value="user1">user1</option>
+      <option value="user2">user2</option>
+      <option value="user3">user3</option>
+    </select>
+    <button class="btn-connect" id="connect-btn" onclick="connect()">Connect</button>
+    <button class="btn-disconnect" id="disconnect-btn" onclick="disconnect()" disabled>Disconnect</button>
+  </div>
+</div>
+
+<div id="connection-status" class="status disconnected">
+  Disconnected - Connect to receive session updates
+</div>
+
+<!-- Session Completion Banner -->
+<div id="completion-banner" class="completion-banner">
+  <h2>Session Completed!</h2>
+  <p>Your ride has been confirmed with <span id="selected-driver-name-banner">Driver</span></p>
+  <p>Final fare: $<span id="final-fare-banner">0.00</span></p>
+  <p><strong>They will contact you shortly!</strong></p>
+
+  <div id="refresh-countdown" class="refresh-countdown" style="display: none;">
+    Page will refresh in <span id="countdown-timer">5</span> seconds...
+  </div>
+</div>
+
+<div class="session-container">
+  <h2>My Session</h2>
+
+  <div id="session-info" class="session-info" style="display: none;">
+    <div class="session-detail"><strong>Session ID:</strong> <span id="session-id-display">-</span></div>
+    <div class="session-detail"><strong>Status:</strong> <span id="session-status">-</span></div>
+    <div class="session-detail"><strong>Timeout:</strong> <span id="session-timeout">-</span></div>
+    <div class="session-detail"><strong>Initial Fare:</strong> $<span id="initial-fare">-</span></div>
+  </div>
+
+  <!-- Selected Driver Info (shown when session completes) -->
+  <div id="selected-driver-info" class="selected-driver-info">
+    <div class="selected-driver-header">
+      <div>
+        <div class="selected-driver-name" id="selected-driver-name">Selected Driver</div>
+        <p><strong>Phone:</strong> <span id="selected-driver-phone">-</span></p>
+        <p><strong>Rating:</strong> <span id="selected-driver-rating">-</span>/5.0</p>
+      </div>
+      <div class="final-fare">$<span id="final-fare-display">0.00</span></div>
+    </div>
+    <p><strong>Status:</strong> Driver will contact you shortly for pickup!</p>
+  </div>
+
+  <div id="no-session" class="empty-state">
+    <h3>No Session Active</h3>
+    <p>Connect and wait for session notifications from admin</p>
+  </div>
+</div>
+
+<div class="drivers-list">
+  <h2>Driver Bids (<span id="drivers-count">0</span>)</h2>
+
+  <div id="drivers-list">
+    <div class="empty-state">
+      <h3>No Session Data</h3>
+      <p>Session data will appear here when received via WebSocket</p>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/stomp.js/2.3.3/stomp.min.js"></script>
+
+<script>
+  let stompClient = null;
+  let connected = false;
+  let currentUser = 'user1';
+  let sessionData = null;
+  let sessionCompleted = false;
+  let refreshTimer = null;
+
+  const USER_DATA = {
+    'user1': {name: 'Toukir', avatar: 'J'},
+    'user2': {name: 'Jane Smith', avatar: 'Ja'},
+    'user3': {name: 'Bob Wilson', avatar: 'B'}
+  };
+
+  function switchUser() {
+    if (connected) disconnect();
+
+    currentUser = document.getElementById('user-select').value;
+    const user = USER_DATA[currentUser];
+
+    document.getElementById('user-avatar').textContent = user.avatar;
+    document.getElementById('user-name').textContent = user.name;
+
+    sessionData = null;
+    sessionCompleted = false;
+    hideCompletionElements();
+    clearRefreshTimer();
+    updateSessionDisplay();
+  }
+
+  function connect() {
+    // const socket = new WebSocket('ws://192.168.169.85/websocket-api/ws');
+    // const socket = new WebSocket('ws://dev.portyou.com/websocket-api/ws');
+    // const socket = new WebSocket('ws://10.70.33.189:8094/ws');
+    const socket = new WebSocket('ws://localhost:8094/ws');
+    stompClient = Stomp.over(socket);
+    stompClient.debug = function(str) {
+      console.log('STOMP: ' + str);
+    };
+
+    stompClient.connect({}, function (frame) {
+      connected = true;
+      updateConnectionStatus(true);
+
+      stompClient.subscribe(`/queue/user.${currentUser}.session`, function (message) {
+        const notification = JSON.parse(message.body);
+        console.log('Session notification received:', notification);
+        handleSessionNotification(notification);
+      });
+
+      // stompClient.subscribe(`/queue/user.${currentUser}.bid`, function(message) {
+      //   const notification = JSON.parse(message.body);
+      //   console.log('Bid notification received:', notification);
+      // });
+
+      console.log(`Connected and subscribed as ${currentUser}`);
+
+    }, function (error) {
+      connected = false;
+      updateConnectionStatus(false);
+      console.error('Connection error:', error);
+    });
+  }
+
+  function disconnect() {
+    if (stompClient) {
+      stompClient.disconnect();
+      connected = false;
+      updateConnectionStatus(false);
+      sessionData = null;
+      sessionCompleted = false;
+      hideCompletionElements();
+      clearRefreshTimer();
+      updateSessionDisplay();
+    }
+  }
+
+  function updateConnectionStatus(isConnected) {
+    const status = document.getElementById('connection-status');
+    const connectBtn = document.getElementById('connect-btn');
+    const disconnectBtn = document.getElementById('disconnect-btn');
+
+    if (isConnected) {
+      status.className = 'status connected';
+      status.textContent = 'Connected - Listening for session updates';
+      connectBtn.disabled = true;
+      disconnectBtn.disabled = false;
+    } else {
+      status.className = 'status disconnected';
+      status.textContent = 'Disconnected - Connect to receive session updates';
+      connectBtn.disabled = false;
+      disconnectBtn.disabled = true;
+    }
+  }
+
+  function clearRefreshTimer() {
+    if (refreshTimer) {
+      clearInterval(refreshTimer);
+      refreshTimer = null;
+    }
+  }
+
+  function startRefreshCountdown() {
+    const countdownElement = document.getElementById('countdown-timer');
+    const refreshCountdownDiv = document.getElementById('refresh-countdown');
+
+    refreshCountdownDiv.style.display = 'block';
+
+    let timeLeft = 5;
+    countdownElement.textContent = timeLeft;
+
+    refreshTimer = setInterval(() => {
+      timeLeft--;
+      countdownElement.textContent = timeLeft;
+
+      if (timeLeft <= 0) {
+        clearRefreshTimer();
+        location.reload();
+      }
+    }, 1000);
+  }
+  function handleSessionNotification(notification) {
+    console.log('Processing notification:', notification.event_type);
+
+    if (notification.event_type === 'SESSION_CREATED') {
+      if (notification.payload) {
+        sessionData = notification.payload;
+        sessionCompleted = false;
+        hideCompletionElements();
+        clearRefreshTimer();
+        updateSessionDisplay();
+        showSessionAlert('Session created and loaded!');
+        console.log('Session data updated from WebSocket');
+      }
+    } else if (notification.event_type === 'BID_UPDATED') {
+      if (notification.payload) {
+        sessionData = notification.payload;
+        updateSessionDisplay();
+        showBidAlert('Driver bid updated!');
+        console.log('Bid data updated from WebSocket');
+      }
+    } else if (notification.event_type === 'SESSION_CANCELLED') {
+      showSessionAlert('Your session was cancelled');
+      sessionData = null;
+      sessionCompleted = false;
+      hideCompletionElements();
+      clearRefreshTimer();
+      updateSessionDisplay();
+    } else if (notification.event_type === 'SESSION_EXTENDED') {
+      if (notification.payload) {
+        sessionData = notification.payload;
+        updateSessionDisplay();
+        showSessionAlert('Session timeout extended');
+      }
+    } else if (notification.event_type === 'SESSION_COMPLETED') {
+      // Handle session completion
+      if (notification.payload) {
+        sessionData = notification.payload;
+        sessionCompleted = true;
+        handleSessionCompletion();
+        showSessionCompletedAlert();
+        console.log('Session completed!', sessionData);
+      }
+    } else if (notification.event_type === 'DRIVERS_ADDED') {
+      if (notification.payload) {
+        sessionData = notification.payload;
+        updateSessionDisplay();
+        showSessionAlert('New drivers added to your session!');
+        console.log('Drivers added to session');
+      }
+    } else if (notification.event_type === 'DRIVERS_REMOVED') {
+      if (notification.payload) {
+        sessionData = notification.payload;
+        updateSessionDisplay();
+        showSessionAlert('Some drivers are no longer available (matched with other passengers)');
+        console.log('Drivers removed from session');
+      }
+    }
+  }
+
+  function handleSessionCompletion() {
+    // Show completion banner
+    const banner = document.getElementById('completion-banner');
+    const selectedDriverBanner = document.getElementById('selected-driver-name-banner');
+    const finalFareBanner = document.getElementById('final-fare-banner');
+
+    if (sessionData.selected_driver_id) {
+      const selectedDriver = sessionData.drivers.find(d => d.participant_id === sessionData.selected_driver_id);
+      selectedDriverBanner.textContent = selectedDriver ? selectedDriver.full_name : 'Driver';
+    }
+
+    finalFareBanner.textContent = sessionData.final_agreed_fare || sessionData.initial_fare || '0.00';
+    banner.classList.add('show');
+
+    // Update session info styling
+    const sessionInfo = document.getElementById('session-info');
+    sessionInfo.classList.add('completed');
+
+    // Show selected driver info
+    showSelectedDriverInfo();
+
+    // Disable all bid actions
+    disableAllBidActions();
+
+    // Start refresh countdown after 3 seconds
+    setTimeout(() => {
+      // startRefreshCountdown();
+    }, 3000);
+  }
+
+  function showSelectedDriverInfo() {
+    const selectedDriverInfo = document.getElementById('selected-driver-info');
+    const selectedDriverName = document.getElementById('selected-driver-name');
+    const selectedDriverPhone = document.getElementById('selected-driver-phone');
+    const selectedDriverRating = document.getElementById('selected-driver-rating');
+    const finalFareDisplay = document.getElementById('final-fare-display');
+
+    if (sessionData.selected_driver_id) {
+      const selectedDriver = sessionData.drivers.find(d => d.participant_id === sessionData.selected_driver_id);
+      if (selectedDriver) {
+        selectedDriverName.textContent = selectedDriver.full_name;
+        selectedDriverPhone.textContent = selectedDriver.mobile_number || 'Not available';
+        selectedDriverRating.textContent = selectedDriver.rating || '5.0';
+        finalFareDisplay.textContent = sessionData.final_agreed_fare || sessionData.initial_fare || '0.00';
+        selectedDriverInfo.classList.add('show');
+      }
+    }
+  }
+
+  function disableAllBidActions() {
+    const allButtons = document.querySelectorAll('.bid-actions button');
+    allButtons.forEach(button => {
+      button.disabled = true;
+    });
+  }
+
+  function hideCompletionElements() {
+    document.getElementById('completion-banner').classList.remove('show');
+    document.getElementById('selected-driver-info').classList.remove('show');
+    document.getElementById('session-info').classList.remove('completed');
+    document.getElementById('refresh-countdown').style.display = 'none';
+  }
+
+  function showSessionAlert(message) {
+    document.title = `${message} - Passenger`;
+    setTimeout(() => {
+      document.title = 'Passenger - My Session';
+    }, 3000);
+  }
+
+  function showBidAlert(message) {
+    document.title = `NEW BID! - Passenger`;
+    setTimeout(() => {
+      document.title = 'Passenger - My Session';
+    }, 3000);
+  }
+
+  function showSessionCompletedAlert() {
+    document.title = 'RIDE CONFIRMED! - Passenger';
+    setTimeout(() => {
+      document.title = 'Passenger - My Session';
+    }, 5000);
+  }
+
+  function updateSessionDisplay() {
+    const sessionInfo = document.getElementById('session-info');
+    const noSession = document.getElementById('no-session');
+    const driversList = document.getElementById('drivers-list');
+    const driversCount = document.getElementById('drivers-count');
+
+    if (!sessionData) {
+      sessionInfo.style.display = 'none';
+      noSession.style.display = 'block';
+      driversList.innerHTML = `
+          <div class="empty-state">
+            <h3>No Session Data</h3>
+            <p>Session data will appear here when received via WebSocket</p>
+          </div>
+        `;
+      driversCount.textContent = '0';
+      return;
+    }
+
+    // Show session info
+    sessionInfo.style.display = 'block';
+    noSession.style.display = 'none';
+
+    document.getElementById('session-id-display').textContent = sessionData.session_id || '-';
+    document.getElementById('session-status').textContent = sessionCompleted ? 'COMPLETED' : (sessionData.status || 'Active');
+    document.getElementById('session-timeout').textContent = sessionData.session_timeout_at ?
+      new Date(sessionData.session_timeout_at).toLocaleTimeString() : 'Not set';
+    document.getElementById('initial-fare').textContent = sessionData.initial_fare || '0.00';
+
+    // Update drivers list
+    if (!sessionData.drivers || sessionData.drivers.length === 0) {
+      driversList.innerHTML = `
+          <div class="empty-state">
+            <h3>No Drivers Available</h3>
+            <p>Waiting for drivers to join the session...</p>
+          </div>
+        `;
+      driversCount.textContent = '0';
+      return;
+    }
+
+    driversCount.textContent = sessionData.drivers.length;
+    driversList.innerHTML = '';
+
+    sessionData.drivers.forEach((driver) => {
+      const correspondingBid = sessionData.bids ?
+        sessionData.bids.find(bid =>
+          bid.from_participant_id === driver.participant_id ||
+          bid.to_participant_id === driver.participant_id
+        ) : null;
+
+      const driverCard = document.createElement('div');
+      let cardClass = 'driver-card';
+
+      if (sessionCompleted) {
+        if (driver.participant_id === sessionData.selected_driver_id) {
+          cardClass += ' selected-driver';
+        } else {
+          cardClass += ' not-selected';
+        }
+      }
+
+      driverCard.className = cardClass;
+      driverCard.id = `driver-${driver.participant_id}`;
+
+      const bidStatus = correspondingBid?.status || 'PENDING';
+      const displayStatus = sessionCompleted && driver.participant_id === sessionData.selected_driver_id ? 'SELECTED' : bidStatus;
+      const bidAmount = correspondingBid?.amount || sessionData.initial_fare || '25.00';
+      const bidId = correspondingBid?.bid_id || 'new';
+      const isSelected = sessionCompleted && driver.participant_id === sessionData.selected_driver_id;
+
+      driverCard.innerHTML = `
+          <div class="bid-status status-${displayStatus.toLowerCase()}">${displayStatus}</div>
+
+          <div class="driver-header">
+            <div class="driver-name">${driver.full_name}</div>
+            <div class="bid-amount ${isSelected ? 'final' : ''}">$${isSelected ? (sessionData.final_agreed_fare || bidAmount) : bidAmount}</div>
+          </div>
+
+          <div class="driver-details">
+            <div><strong>Rating:</strong> ${driver.rating}/5.0</div>
+            <div><strong>Phone:</strong> ${driver.mobile_number}</div>
+            <div><strong>Last Update:</strong> ${correspondingBid?.created_at ? new Date(correspondingBid.created_at).toLocaleTimeString() : 'N/A'}</div>
+          </div>
+
+          <div class="bid-actions">
+            <button class="btn-accept" onclick="sendBidAction('${bidId}', 'ACCEPT', '${driver.participant_id}')" ${(!connected || sessionCompleted) ? 'disabled' : ''}>
+              Accept
+            </button>
+            <button class="btn-reject" onclick="sendBidAction('${bidId}', 'REJECT', '${driver.participant_id}')" ${(!connected || sessionCompleted) ? 'disabled' : ''}>
+              Reject
+            </button>
+            <button class="btn-counter" onclick="showCounterForm('${driver.participant_id}')" ${(!connected || sessionCompleted) ? 'disabled' : ''}>
+              Counter
+            </button>
+          </div>
+
+          <div class="counter-form" id="counter-${driver.participant_id}">
+            <div class="form-row">
+              <div>
+                <label>Amount ($):</label>
+                <input type="number" id="amount-${driver.participant_id}" step="0.01" placeholder="30.00">
+              </div>
+              <div>
+                <label>Message:</label>
+                <textarea id="msg-${driver.participant_id}" placeholder="Counter offer message..."></textarea>
+              </div>
+              <div>
+                <button class="btn-counter" onclick="sendCounterBid('${bidId}', '${driver.participant_id}')">Submit</button>
+              </div>
+            </div>
+          </div>
+        `;
+
+      driversList.appendChild(driverCard);
+
+      // Highlight new bids (only if session not completed)
+      if (!sessionCompleted && correspondingBid && correspondingBid.created_at) {
+        const bidTime = new Date(correspondingBid.created_at);
+        const now = new Date();
+        if (now - bidTime < 30000) {
+          driverCard.classList.add('new-bid');
+          setTimeout(() => {
+            driverCard.classList.remove('new-bid');
+          }, 5000);
+        }
+      }
+    });
+  }
+
+  function showCounterForm(driverId) {
+    if (!connected || sessionCompleted) {
+      alert(sessionCompleted ? 'Session is already completed' : 'Please connect first');
+      return;
+    }
+
+    document.querySelectorAll('.counter-form').forEach(form => {
+      form.classList.remove('active');
+    });
+    document.getElementById(`counter-${driverId}`).classList.add('active');
+  }
+
+  function sendBidAction(bidId, action, driverId) {
+    if (!connected) {
+      alert('Please connect first');
+      return;
+    }
+
+    if (sessionCompleted) {
+      alert('Session is already completed');
+      return;
+    }
+
+    if (bidId === 'new') {
+      alert('No existing bid ID found. Need valid bid ID to respond.');
+      return;
+    }
+
+    const payload = {
+      action: action,
+      message: `Passenger ${action} from interface`
+    };
+
+    stompClient.send(`/app/bid/${bidId}/action/${currentUser}`, {}, JSON.stringify(payload));
+    console.log(`Sent ${action} for bid ${bidId}`);
+
+    if (action === 'ACCEPT') {
+      alert('Driver accepted! Processing your request...');
+    } else if (action === 'REJECT') {
+      alert('Bid rejected.');
+    }
+  }
+
+  function sendCounterBid(bidId, driverId) {
+    if (!connected || sessionCompleted) {
+      alert(sessionCompleted ? 'Session is already completed' : 'Please connect first');
+      return;
+    }
+
+    const amount = document.getElementById(`amount-${driverId}`).value;
+    const message = document.getElementById(`msg-${driverId}`).value;
+
+    if (!amount) {
+      alert('Please enter a counter amount');
+      return;
+    }
+
+    if (bidId === 'new') {
+      alert('No existing bid ID found. Need valid bid ID to counter.');
+      return;
+    }
+
+    const payload = {
+      action: 'COUNTER',
+      counter_amount: parseFloat(amount),
+      message: message || `Counter offer: ${amount}`
+    };
+
+    stompClient.send(`/app/bid/${bidId}/action/${currentUser}`, {}, JSON.stringify(payload));
+    console.log(`Sent counter bid: ${amount}`);
+
+    alert(`Counter offer sent: ${amount}`);
+    document.getElementById(`counter-${driverId}`).classList.remove('active');
+  }
+
+</script>
+</body>
+</html>

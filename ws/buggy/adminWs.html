@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin - Session Management</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 20px;
+      background: #f5f5f5;
+    }
+
+    .container {
+      background: white;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      margin-bottom: 20px;
+    }
+
+    .form-group {
+      margin-bottom: 15px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 5px;
+      font-weight: bold;
+    }
+
+    input, select, textarea, button {
+      width: 100%;
+      padding: 8px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-size: 14px;
+    }
+
+    button {
+      background: #007bff;
+      color: white;
+      cursor: pointer;
+      margin-bottom: 10px;
+    }
+
+    button:hover { background: #0056b3; }
+    button:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+    }
+
+    .btn-create { background: #28a745; }
+    .btn-cancel { background: #dc3545; }
+    .btn-extend { background: #ffc107; color: #212529; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    .session-form {
+      background: #f8f9fa;
+      padding: 15px;
+      border-radius: 4px;
+      border: 1px solid #dee2e6;
+    }
+
+    .logs {
+      background: #f8f9fa;
+      border: 1px solid #dee2e6;
+      border-radius: 4px;
+      padding: 10px;
+      max-height: 400px;
+      overflow-y: auto;
+      font-family: monospace;
+      font-size: 12px;
+    }
+
+    .log-entry {
+      margin-bottom: 5px;
+      padding: 2px 0;
+    }
+
+    .log-success { color: #28a745; }
+    .log-error { color: #dc3545; }
+    .log-info { color: #6c757d; }
+
+    @media (max-width: 768px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>Admin - Session Management</h1>
+
+  <div class="form-group">
+    <label>Admin ID:</label>
+    <select id="admin-id">
+      <option value="admin_001">admin_001</option>
+      <option value="admin_002">admin_002</option>
+      <option value="admin_003">admin_003</option>
+    </select>
+  </div>
+</div>
+
+<div class="grid">
+  <!-- Session Management -->
+  <div class="container">
+    <h2>Create Session</h2>
+
+    <div class="session-form">
+      <div class="form-group">
+        <label>Service Type:</label>
+        <select id="service-type">
+          <option value="rideshare">Rideshare</option>
+          <option value="taxi">Taxi</option>
+          <option value="premium">Premium</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label>Suggested Fare ($):</label>
+        <input type="number" id="suggested-fare" value="28.00" step="0.01">
+      </div>
+
+      <div class="form-group">
+        <label>Max Fare ($):</label>
+        <input type="number" id="max-fare" value="50.00" step="0.01">
+      </div>
+
+      <div class="form-group">
+        <label>Session Timeout (min):</label>
+        <input type="number" id="session-timeout" value="10" min="1" max="60">
+      </div>
+
+      <button class="btn-create" onclick="createSession()">Create Session</button>
+    </div>
+
+    <h2>Session Actions</h2>
+
+    <div class="session-form">
+      <div class="form-group">
+        <label>Session ID:</label>
+        <input type="text" id="action-session-id" placeholder="session123">
+      </div>
+
+      <button class="btn-cancel" onclick="cancelSession()">Cancel Session</button>
+      <button class="btn-extend" onclick="extendSession()">Extend Session (+5min)</button>
+    </div>
+  </div>
+
+  <!-- Logs -->
+  <div class="container">
+    <h2>API Activity</h2>
+    <button onclick="clearLogs()">Clear Logs</button>
+    <div id="logs" class="logs"></div>
+  </div>
+</div>
+
+<script>
+  const API_BASE = 'http://localhost:8088/api/v1/bidding';
+
+  // Mock data for session creation
+  const MOCK_DATA = {
+    user: {
+      participant_id: "user_001",
+      full_name: "John Passenger",
+      mobile_number: "+1234567890",
+      rating: 4.5,
+      current_latitude: 40.7128,
+      current_longitude: -74.0060,
+      bidding_enabled: true,
+      user_preference: {
+        auto_accept: true,
+        preferred_fare: 25.0,
+        preferred_fare_currency: "USD"
+      }
+    },
+    drivers: [
+      {
+        participant_id: "driver_001",
+        full_name: "Mike Driver",
+        mobile_number: "+1234567891",
+        rating: 4.8,
+        current_latitude: 40.7580,
+        current_longitude: -73.9855,
+        bidding_enabled: true
+      },
+      {
+        participant_id: "driver_002",
+        full_name: "Sarah Wheeler",
+        mobile_number: "+1234567892",
+        rating: 4.6,
+        current_latitude: 40.7505,
+        current_longitude: -73.9934,
+        bidding_enabled: true
+      }
+    ],
+    locations: {
+      pickup: {
+        latitude: 40.7128,
+        longitude: -74.0060,
+        address: "Times Square, New York, NY",
+        category: "landmark",
+        source: "google_maps",
+        accuracy: "high",
+        place_id: "ChIJmQJIxlVYwokRLgeuocVOGVU"
+      },
+      destination: {
+        latitude: 40.7831,
+        longitude: -73.9712,
+        address: "Central Park, New York, NY",
+        category: "park",
+        source: "google_maps",
+        accuracy: "high",
+        place_id: "ChIJ4zGFAZpYwokRGUGph3Mf37k"
+      }
+    }
+  };
+
+  async function createSession() {
+    const adminId = document.getElementById('admin-id').value;
+
+    const payload = {
+      service: {
+        service_type: document.getElementById('service-type').value,
+        service_option: "standard",
+        booking_type: "instant",
+        service_category: "economy",
+        trip_type: "one_way",
+        schedule_type: "now"
+      },
+      trip_details: {
+        trip_id: "trip_" + Date.now(),
+        client_trip_request_id: "req_" + Date.now(),
+        trip_search_id: "search_" + Date.now(),
+        batch_number: "batch_001",
+        seat_capacity: "4",
+        display_name: "Admin created session",
+        description: "Test session from admin",
+        tags: ["admin-created"],
+        bidding_enabled: true
+      },
+      fare: {
+        actual_suggested_fare: parseFloat(document.getElementById('suggested-fare').value),
+        suggested_fare: parseFloat(document.getElementById('suggested-fare').value),
+        max_fare: parseFloat(document.getElementById('max-fare').value),
+        min_fare: 15.0,
+        increase_steps: "2,5,10",
+        decrease_steps: "1,2,5",
+        currency: "USD"
+      },
+      user: MOCK_DATA.user,
+      drivers: MOCK_DATA.drivers,
+      pickup: MOCK_DATA.locations.pickup,
+      destination: MOCK_DATA.locations.destination,
+      drop: MOCK_DATA.locations.destination,
+      stoppages: [],
+      bidding_config: {
+        session_timeout_minutes: parseInt(document.getElementById('session-timeout').value),
+        participant_timeout_seconds: 30,
+        max_counter_bids: 3
+      }
+    };
+
+    try {
+      addLog('info', `Creating session as ${adminId}...`);
+
+      const response = await fetch(`${API_BASE}/sessions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer token-${adminId}`
+        },
+        body: JSON.stringify(payload)
+      });
+
+      const data = await response.json();
+
+      if (response.ok && data.data && data.data.session_id) {
+        addLog('success', `Session created: ${data.data.session_id}`);
+        alert(`Session created successfully!\n\nSession ID: ${data.data.session_id}\n\nShare this with users and drivers.`);
+      } else {
+        addLog('error', `Failed to create session: ${JSON.stringify(data)}`);
+      }
+    } catch (error) {
+      addLog('error', `Error creating session: ${error.message}`);
+    }
+  }
+
+  async function cancelSession() {
+    const sessionId = document.getElementById('action-session-id').value;
+    const adminId = document.getElementById('admin-id').value;
+
+    if (!sessionId) {
+      alert('Please enter a Session ID');
+      return;
+    }
+
+    try {
+      addLog('info', `Cancelling session ${sessionId}...`);
+
+      const response = await fetch(`${API_BASE}/sessions/${sessionId}/cancel`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer token-${adminId}`
+        },
+        body: JSON.stringify({
+          cancellation_reason: `Admin cancellation by ${adminId}`
+        })
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        addLog('success', `Session cancelled: ${sessionId}`);
+        alert('Session cancelled successfully');
+      } else {
+        addLog('error', `Failed to cancel session: ${JSON.stringify(data)}`);
+      }
+    } catch (error) {
+      addLog('error', `Error cancelling session: ${error.message}`);
+    }
+  }
+
+  async function extendSession() {
+    const sessionId = document.getElementById('action-session-id').value;
+    const adminId = document.getElementById('admin-id').value;
+
+    if (!sessionId) {
+      alert('Please enter a Session ID');
+      return;
+    }
+
+    try {
+      addLog('info', `Extending session ${sessionId}...`);
+
+      const response = await fetch(`${API_BASE}/sessions/${sessionId}/extend`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer token-${adminId}`
+        },
+        body: JSON.stringify({
+          additional_minutes: 5
+        })
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        addLog('success', `Session extended: ${sessionId}`);
+        alert('Session extended by 5 minutes');
+      } else {
+        addLog('error', `Failed to extend session: ${JSON.stringify(data)}`);
+      }
+    } catch (error) {
+      addLog('error', `Error extending session: ${error.message}`);
+    }
+  }
+
+  function addLog(type, message) {
+    const logs = document.getElementById('logs');
+    const timestamp = new Date().toLocaleTimeString();
+    const logEntry = document.createElement('div');
+    logEntry.className = `log-entry log-${type}`;
+    logEntry.innerHTML = `<strong>[${timestamp}]</strong> ${message}`;
+    logs.appendChild(logEntry);
+    logs.scrollTop = logs.scrollHeight;
+  }
+
+  function clearLogs() {
+    document.getElementById('logs').innerHTML = '';
+  }
+</script>
+</body>
+</html>

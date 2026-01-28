@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>WebSocket Ping Test</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 800px;
+      margin: 50px auto;
+      padding: 20px;
+    }
+    .container {
+      border: 1px solid #ddd;
+      padding: 20px;
+      border-radius: 8px;
+    }
+    input, button {
+      padding: 10px;
+      margin: 5px;
+      font-size: 14px;
+    }
+    button {
+      background: #4CAF50;
+      color: white;
+      border: none;
+      cursor: pointer;
+      border-radius: 4px;
+    }
+    button:disabled {
+      background: #ccc;
+    }
+    #log {
+      background: #f5f5f5;
+      padding: 15px;
+      margin-top: 20px;
+      border-radius: 4px;
+      max-height: 400px;
+      overflow-y: auto;
+      font-family: monospace;
+      font-size: 12px;
+    }
+    .status {
+      display: inline-block;
+      padding: 5px 15px;
+      border-radius: 20px;
+      font-weight: bold;
+      margin-left: 10px;
+    }
+    .status.connected {
+      background: #4CAF50;
+      color: white;
+    }
+    .status.disconnected {
+      background: #f44336;
+      color: white;
+    }
+    .status.connecting {
+      background: #ff9800;
+      color: white;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h2>WebSocket Ping Test (Durable Queue)
+    <span id="status" class="status disconnected">Disconnected</span>
+  </h2>
+
+  <div>
+    <input type="text" id="serverUrl" placeholder="ws://localhost:8094/ws" value="ws://localhost:8094/ws" style="width: 300px;">
+    <button id="connectBtn" onclick="connect()">Connect</button>
+    <button id="disconnectBtn" onclick="disconnect()" disabled>Disconnect</button>
+  </div>
+
+  <div style="margin-top: 20px;">
+    <input type="text" id="username" placeholder="Username (e.g., user123)" value="testuser" style="width: 200px;">
+    <input type="text" id="message" placeholder="Test message" value="Hello WebSocket!" style="width: 200px;">
+    <button id="sendBtn" onclick="sendPing()" disabled>Send Ping</button>
+  </div>
+
+  <div style="margin-top: 15px;">
+    <button onclick="clearLog()" style="background: #666;">Clear Log</button>
+  </div>
+
+  <div id="log"></div>
+</div>
+
+<!-- Using newer @stomp/stompjs library -->
+<script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.0.0/bundles/stomp.umd.min.js"></script>
+<script>
+  let stompClient = null;
+
+  function updateStatus(status) {
+    const statusEl = document.getElementById('status');
+    statusEl.className = 'status ' + status;
+    statusEl.textContent = status.charAt(0).toUpperCase() + status.slice(1);
+  }
+
+  function log(message, type = 'info') {
+    const logDiv = document.getElementById('log');
+    const timestamp = new Date().toLocaleTimeString();
+    const color = type === 'error' ? 'red' : type === 'success' ? 'green' : 'blue';
+    logDiv.innerHTML += `<div style="color: ${color}">[${timestamp}] ${message}</div>`;
+    logDiv.scrollTop = logDiv.scrollHeight;
+  }
+
+  function clearLog() {
+    document.getElementById('log').innerHTML = '';
+  }
+
+  function connect() {
+    const username = document.getElementById('username').value || 'testuser';
+    if (!username) {
+      log('Please enter username first!', 'error');
+      return;
+    }
+
+    updateStatus('connecting');
+    const serverUrl = document.getElementById('serverUrl').value || 'ws://localhost:8094/ws';
+
+    // Create new STOMP client using @stomp/stompjs v7
+    stompClient = new StompJs.Client({
+      brokerURL: serverUrl,
+
+      // Auto-reconnect settings
+      reconnectDelay: 5000,
+
+      // Heartbeat settings
+      heartbeatIncoming: 10000,
+      heartbeatOutgoing: 10000,
+
+      // Debug logging
+      debug: function(str) {
+        log('DEBUG: ' + str, 'info');
+      },
+
+      // Connection success
+      onConnect: function(frame) {
+        log('✅ Connected to WebSocket', 'success');
+        log('   Session: ' + (frame.headers['session'] || 'N/A'), 'success');
+        log('   Version: ' + (frame.headers['version'] || 'N/A'), 'success');
+        updateStatus('connected');
+
+        const durableQueue = '/queue/user.' + username + '.test';
+        log('📡 Subscribing to: ' + durableQueue, 'info');
+
+        // Uncomment when ready
+        stompClient.subscribe(durableQueue, function(message) {
+          log('📨 Received: ' + message.body, 'success');
+          try {
+            const data = JSON.parse(message.body);
+            log('   Username: ' + data.username, 'success');
+            log('   Message: ' + data.message, 'success');
+          } catch(e) {
+            log('   Could not parse response', 'error');
+          }
+        });
+
+        document.getElementById('connectBtn').disabled = true;
+        document.getElementById('disconnectBtn').disabled = false;
+        document.getElementById('sendBtn').disabled = false;
+      },
+
+      // Connection error
+      onStompError: function(frame) {
+        log('❌ STOMP Error: ' + frame.headers['message'], 'error');
+        log('   Details: ' + frame.body, 'error');
+        updateStatus('disconnected');
+      },
+
+      // WebSocket close event - THIS IS WHAT WE NEEDED!
+      onWebSocketClose: function(event) {
+        log('🔌 WebSocket Connection CLOSED!', 'error');
+        log('   Code: ' + event.code, 'error');
+        log('   Reason: ' + (event.reason || 'No reason provided'), 'error');
+        log('   Clean: ' + event.wasClean, 'error');
+
+        updateStatus('disconnected');
+
+        if (!event.wasClean) {
+          log('⚠️  Abnormal disconnection detected', 'error');
+          log('🔄 Will auto-reconnect in 5 seconds...', 'error');
+        } else {
+          log('✓ Clean disconnection', 'info');
+        }
+
+        document.getElementById('connectBtn').disabled = false;
+        document.getElementById('disconnectBtn').disabled = true;
+        document.getElementById('sendBtn').disabled = true;
+      },
+
+      // WebSocket error
+      onWebSocketError: function(error) {
+        log('❌ WebSocket Error: ' + error, 'error');
+      }
+    });
+
+    // Activate the client
+    stompClient.activate();
+  }
+
+  function disconnect() {
+    if (stompClient !== null) {
+      stompClient.deactivate();
+      log('👋 Manually disconnected', 'info');
+      updateStatus('disconnected');
+
+      document.getElementById('connectBtn').disabled = false;
+      document.getElementById('disconnectBtn').disabled = true;
+      document.getElementById('sendBtn').disabled = true;
+    }
+  }
+
+  function sendPing() {
+    const username = document.getElementById('username').value || 'testuser';
+    const message = document.getElementById('message').value || 'Hello WebSocket!';
+
+    const payload = {
+      username: username,
+      message: message
+    };
+
+    log('📤 Sending: ' + JSON.stringify(payload), 'info');
+    stompClient.publish({
+      destination: "/app/test/ping",
+      body: JSON.stringify(payload)
+    });
+  }
+</script>
+</body>
+</html>

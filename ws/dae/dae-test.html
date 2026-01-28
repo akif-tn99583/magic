@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WebSocket DAE Test Client</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/sockjs-client/1.6.1/sockjs.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/stomp.js/2.3.3/stomp.min.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+      background: white;
+      border-radius: 16px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+      overflow: hidden;
+    }
+
+    .header {
+      background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
+      color: white;
+      padding: 30px;
+      text-align: center;
+    }
+
+    .header h1 {
+      font-size: 2em;
+      margin-bottom: 10px;
+    }
+
+    .status {
+      padding: 8px 16px;
+      border-radius: 20px;
+      display: inline-block;
+      font-size: 0.9em;
+      font-weight: bold;
+    }
+
+    .status.disconnected {
+      background: #e74c3c;
+    }
+
+    .status.connected {
+      background: #27ae60;
+    }
+
+    .content {
+      padding: 30px;
+    }
+
+    .section {
+      margin-bottom: 30px;
+      padding: 20px;
+      background: #f8f9fa;
+      border-radius: 12px;
+      border: 2px solid #e9ecef;
+    }
+
+    .section h2 {
+      color: #2c3e50;
+      margin-bottom: 15px;
+      font-size: 1.3em;
+    }
+
+    .form-group {
+      margin-bottom: 15px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 5px;
+      color: #495057;
+      font-weight: 600;
+    }
+
+    input, select {
+      width: 100%;
+      padding: 12px;
+      border: 2px solid #dee2e6;
+      border-radius: 8px;
+      font-size: 1em;
+      transition: border-color 0.3s;
+    }
+
+    input:focus, select:focus {
+      outline: none;
+      border-color: #667eea;
+    }
+
+    button {
+      padding: 12px 24px;
+      border: none;
+      border-radius: 8px;
+      font-size: 1em;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s;
+      width: 100%;
+    }
+
+    .btn-connect {
+      background: #27ae60;
+      color: white;
+    }
+
+    .btn-connect:hover {
+      background: #229954;
+    }
+
+    .btn-disconnect {
+      background: #e74c3c;
+      color: white;
+    }
+
+    .btn-disconnect:hover {
+      background: #c0392b;
+    }
+
+    .btn-send {
+      background: #3498db;
+      color: white;
+      margin-top: 10px;
+    }
+
+    .btn-send:hover {
+      background: #2980b9;
+    }
+
+    .btn-send:disabled {
+      background: #95a5a6;
+      cursor: not-allowed;
+    }
+
+    .logs {
+      background: #2c3e50;
+      color: #ecf0f1;
+      padding: 20px;
+      border-radius: 8px;
+      max-height: 300px;
+      overflow-y: auto;
+      font-family: 'Courier New', monospace;
+      font-size: 0.9em;
+    }
+
+    .log-entry {
+      padding: 5px 0;
+      border-bottom: 1px solid #34495e;
+    }
+
+    .log-entry:last-child {
+      border-bottom: none;
+    }
+
+    .log-time {
+      color: #95a5a6;
+      margin-right: 10px;
+    }
+
+    .log-success {
+      color: #2ecc71;
+    }
+
+    .log-error {
+      color: #e74c3c;
+    }
+
+    .log-info {
+      color: #3498db;
+    }
+
+    .button-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>🚗 Driver Availability Engine - Test Client</h1>
+    <div class="status disconnected" id="connectionStatus">Disconnected</div>
+  </div>
+
+  <div class="content">
+    <!-- Connection Section -->
+    <div class="section">
+      <h2>📡 Connection</h2>
+      <div class="form-group">
+        <label for="serverUrl">WebSocket Server URL</label>
+        <input type="text" id="serverUrl" value="http://localhost:8080/ws" placeholder="http://localhost:8080/ws">
+      </div>
+      <div class="button-group">
+        <button class="btn-connect" onclick="connect()">Connect</button>
+        <button class="btn-disconnect" onclick="disconnect()">Disconnect</button>
+      </div>
+    </div>
+
+    <!-- Send Message Section -->
+    <div class="section">
+      <h2>📤 Send Driver Status</h2>
+      <div class="form-group">
+        <label for="driverId">Driver ID</label>
+        <input type="text" id="driverId" placeholder="D123" value="D123">
+      </div>
+      <div class="form-group">
+        <label for="status">Availability Status</label>
+        <select id="status">
+          <option value="ONLINE">ONLINE</option>
+          <option value="OFFLINE">OFFLINE</option>
+        </select>
+      </div>
+      <button class="btn-send" id="sendBtn" onclick="sendDriverStatus()" disabled>Send Status Update</button>
+    </div>
+
+    <!-- Subscribe Section -->
+    <div class="section">
+      <h2>📥 Subscribe to Updates</h2>
+      <div class="form-group">
+        <label for="subscribeDriverId">Driver ID to Subscribe</label>
+        <input type="text" id="subscribeDriverId" placeholder="D123" value="D123">
+      </div>
+      <button class="btn-send" id="subscribeBtn" onclick="subscribeToDriver()" disabled>Subscribe</button>
+    </div>
+
+    <!-- Logs Section -->
+    <div class="section">
+      <h2>📋 Logs</h2>
+      <div class="logs" id="logs">
+        <div class="log-entry log-info">Ready to connect...</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let stompClient = null;
+  let subscription = null;
+
+  function connect() {
+    const serverUrl = document.getElementById('serverUrl').value;
+    const socket = new WebSocket(serverUrl);
+    stompClient = Stomp.over(socket);
+
+    stompClient.connect({}, function(frame) {
+      log('Connected to WebSocket server', 'success');
+      document.getElementById('connectionStatus').textContent = 'Connected';
+      document.getElementById('connectionStatus').className = 'status connected';
+      document.getElementById('sendBtn').disabled = false;
+      document.getElementById('subscribeBtn').disabled = false;
+    }, function(error) {
+      log('Connection error: ' + error, 'error');
+      document.getElementById('connectionStatus').textContent = 'Disconnected';
+      document.getElementById('connectionStatus').className = 'status disconnected';
+    });
+  }
+
+  function disconnect() {
+    if (stompClient !== null) {
+      stompClient.disconnect();
+      log('Disconnected from WebSocket server', 'info');
+    }
+    document.getElementById('connectionStatus').textContent = 'Disconnected';
+    document.getElementById('connectionStatus').className = 'status disconnected';
+    document.getElementById('sendBtn').disabled = true;
+    document.getElementById('subscribeBtn').disabled = true;
+  }
+
+  function sendDriverStatus() {
+    if (stompClient && stompClient.connected) {
+      const driverId = document.getElementById('driverId').value;
+      const status = document.getElementById('status').value;
+
+      const message = {
+        driver_id: driverId,
+        driver_availability_status: status,
+        event_time: new Date().toISOString()
+      };
+
+      stompClient.send("/app/dae/driver-status", {}, JSON.stringify(message));
+      log('Sent: ' + JSON.stringify(message, null, 2), 'success');
+    } else {
+      log('Not connected to server', 'error');
+    }
+  }
+
+  function subscribeToDriver() {
+    if (stompClient && stompClient.connected) {
+      const driverId = document.getElementById('subscribeDriverId').value;
+
+      // Unsubscribe from previous subscription if exists
+      if (subscription) {
+        subscription.unsubscribe();
+      }
+
+      // Subscribe to driver-specific updates
+      subscription = stompClient.subscribe('/user/queue/driver-availability', function(message) {
+        const response = JSON.parse(message.body);
+        log('Received from server: ' + JSON.stringify(response, null, 2), 'success');
+      });
+
+      log('Subscribed to /user/queue/driver-availability for driver: ' + driverId, 'info');
+    } else {
+      log('Not connected to server', 'error');
+    }
+  }
+
+  function log(message, type = 'info') {
+    const logsDiv = document.getElementById('logs');
+    const logEntry = document.createElement('div');
+    logEntry.className = 'log-entry log-' + type;
+
+    const time = new Date().toLocaleTimeString();
+    logEntry.innerHTML = '<span class="log-time">[' + time + ']</span>' + message;
+
+    logsDiv.appendChild(logEntry);
+    logsDiv.scrollTop = logsDiv.scrollHeight;
+  }
+</script>
+</body>
+</html>

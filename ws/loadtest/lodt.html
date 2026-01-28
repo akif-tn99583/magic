@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>WebSocket Concurrent Connection Load Test</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 1200px;
+      margin: 20px auto;
+      padding: 20px;
+      background: #f0f0f0;
+    }
+    .container {
+      background: white;
+      border: 1px solid #ddd;
+      padding: 20px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+    }
+    .config-section {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 15px;
+      margin-bottom: 20px;
+    }
+    .config-item {
+      display: flex;
+      flex-direction: column;
+    }
+    .config-item label {
+      font-weight: bold;
+      margin-bottom: 5px;
+      font-size: 13px;
+    }
+    input, button, select {
+      padding: 10px;
+      font-size: 14px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+    }
+    button {
+      background: #4CAF50;
+      color: white;
+      border: none;
+      cursor: pointer;
+      font-weight: bold;
+      transition: background 0.3s;
+    }
+    button:hover:not(:disabled) {
+      background: #45a049;
+    }
+    button:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+    }
+    button.danger {
+      background: #f44336;
+    }
+    button.danger:hover:not(:disabled) {
+      background: #da190b;
+    }
+    button.warning {
+      background: #ff9800;
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 15px;
+      margin-bottom: 20px;
+    }
+    .stat-card {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    }
+    .stat-card.success {
+      background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+    }
+    .stat-card.danger {
+      background: linear-gradient(135deg, #eb3349 0%, #f45c43 100%);
+    }
+    .stat-card.info {
+      background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+    }
+    .stat-card.warning {
+      background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+    }
+    .stat-label {
+      font-size: 12px;
+      opacity: 0.9;
+      margin-bottom: 5px;
+    }
+    .stat-value {
+      font-size: 32px;
+      font-weight: bold;
+    }
+    .progress-bar {
+      width: 100%;
+      height: 30px;
+      background: #f0f0f0;
+      border-radius: 15px;
+      overflow: hidden;
+      margin-bottom: 20px;
+      position: relative;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #4CAF50 0%, #45a049 100%);
+      transition: width 0.3s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-weight: bold;
+    }
+    #log {
+      background: #1e1e1e;
+      color: #d4d4d4;
+      padding: 15px;
+      border-radius: 4px;
+      max-height: 400px;
+      overflow-y: auto;
+      font-family: 'Courier New', monospace;
+      font-size: 12px;
+    }
+    .log-entry {
+      padding: 2px 0;
+      border-bottom: 1px solid #333;
+    }
+    .log-error { color: #f48771; }
+    .log-success { color: #89d185; }
+    .log-info { color: #9cdcfe; }
+    .log-warning { color: #dcdcaa; }
+    .controls {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .controls button {
+      flex: 1;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+    }
+    th, td {
+      padding: 8px;
+      text-align: left;
+      border-bottom: 1px solid #ddd;
+    }
+    th {
+      background: #f5f5f5;
+      font-weight: bold;
+    }
+    .error-details {
+      max-height: 200px;
+      overflow-y: auto;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>🚀 WebSocket Concurrent Connection Load Test</h1>
+  <p>Test your STOMP WebSocket server's concurrent connection capacity</p>
+
+  <div class="config-section">
+    <div class="config-item">
+      <label>WebSocket URL</label>
+      <input type="text" id="serverUrl" value="ws://localhost:8094/ws">
+    </div>
+    <div class="config-item">
+      <label>Max Connections</label>
+      <input type="number" id="maxConnections" value="100" min="1" max="10000">
+    </div>
+    <div class="config-item">
+      <label>Batch Size</label>
+      <input type="number" id="batchSize" value="10" min="1" max="100">
+    </div>
+    <div class="config-item">
+      <label>Delay Between Batches (ms)</label>
+      <input type="number" id="batchDelay" value="100" min="0" max="5000">
+    </div>
+    <div class="config-item">
+      <label>Connection Timeout (ms)</label>
+      <input type="number" id="connectionTimeout" value="5000" min="1000" max="30000">
+    </div>
+    <div class="config-item">
+      <label>Subscribe to Queues</label>
+      <select id="subscribeMode">
+        <option value="no">No Subscription</option>
+        <option value="yes">Subscribe to User Queues</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button id="startBtn" onclick="startTest()">▶️ Start Load Test</button>
+    <button id="stopBtn" class="danger" onclick="stopTest()" disabled>⏹️ Stop Test</button>
+    <button id="closeAllBtn" class="warning" onclick="closeAllConnections()" disabled>🔌 Close All Connections</button>
+    <button onclick="clearLog()" style="background: #666;">🗑️ Clear Log</button>
+  </div>
+
+  <div class="progress-bar">
+    <div class="progress-fill" id="progressBar" style="width: 0%">0%</div>
+  </div>
+</div>
+
+<div class="container">
+  <h2>📊 Statistics</h2>
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-label">ATTEMPTED</div>
+      <div class="stat-value" id="statAttempted">0</div>
+    </div>
+    <div class="stat-card success">
+      <div class="stat-label">CONNECTED</div>
+      <div class="stat-value" id="statConnected">0</div>
+    </div>
+    <div class="stat-card danger">
+      <div class="stat-label">FAILED</div>
+      <div class="stat-value" id="statFailed">0</div>
+    </div>
+    <div class="stat-card info">
+      <div class="stat-label">ACTIVE NOW</div>
+      <div class="stat-value" id="statActive">0</div>
+    </div>
+    <div class="stat-card warning">
+      <div class="stat-label">PEAK CONCURRENT</div>
+      <div class="stat-value" id="statPeak">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">SUCCESS RATE</div>
+      <div class="stat-value" id="statSuccessRate">0%</div>
+    </div>
+  </div>
+
+  <div id="errorSummary"></div>
+</div>
+
+<div class="container">
+  <h2>📝 Event Log</h2>
+  <div id="log"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.0.0/bundles/stomp.umd.min.js"></script>
+<script>
+  let connections = [];
+  let stats = {
+    attempted: 0,
+    connected: 0,
+    failed: 0,
+    active: 0,
+    peak: 0,
+    errors: {}
+  };
+  let isRunning = false;
+  let startTime = null;
+
+  function log(message, type = 'info') {
+    const logDiv = document.getElementById('log');
+    const timestamp = new Date().toLocaleTimeString() + '.' + String(new Date().getMilliseconds()).padStart(3, '0');
+    const className = `log-${type}`;
+
+    const entry = document.createElement('div');
+    entry.className = `log-entry ${className}`;
+    entry.textContent = `[${timestamp}] ${message}`;
+
+    logDiv.appendChild(entry);
+    logDiv.scrollTop = logDiv.scrollHeight;
+
+    // Keep only last 1000 entries
+    while (logDiv.children.length > 1000) {
+      logDiv.removeChild(logDiv.firstChild);
+    }
+  }
+
+  function clearLog() {
+    document.getElementById('log').innerHTML = '';
+  }
+
+  function updateStats() {
+    document.getElementById('statAttempted').textContent = stats.attempted;
+    document.getElementById('statConnected').textContent = stats.connected;
+    document.getElementById('statFailed').textContent = stats.failed;
+    document.getElementById('statActive').textContent = stats.active;
+    document.getElementById('statPeak').textContent = stats.peak;
+
+    const successRate = stats.attempted > 0
+      ? ((stats.connected / stats.attempted) * 100).toFixed(1)
+      : 0;
+    document.getElementById('statSuccessRate').textContent = successRate + '%';
+
+    updateErrorSummary();
+  }
+
+  function updateProgress(current, total) {
+    const percent = ((current / total) * 100).toFixed(1);
+    const progressBar = document.getElementById('progressBar');
+    progressBar.style.width = percent + '%';
+    progressBar.textContent = `${current}/${total} (${percent}%)`;
+  }
+
+  function updateErrorSummary() {
+    const errorSummaryDiv = document.getElementById('errorSummary');
+    const errorTypes = Object.keys(stats.errors);
+
+    if (errorTypes.length === 0) {
+      errorSummaryDiv.innerHTML = '';
+      return;
+    }
+
+    let html = '<h3>❌ Error Breakdown</h3><div class="error-details"><table>';
+    html += '<tr><th>Error Type</th><th>Count</th><th>Percentage</th></tr>';
+
+    errorTypes.forEach(errorType => {
+      const count = stats.errors[errorType];
+      const percent = ((count / stats.failed) * 100).toFixed(1);
+      html += `<tr><td>${errorType}</td><td>${count}</td><td>${percent}%</td></tr>`;
+    });
+
+    html += '</table></div>';
+    errorSummaryDiv.innerHTML = html;
+  }
+
+  function trackError(error) {
+    const errorType = error.message || error.toString() || 'Unknown Error';
+    stats.errors[errorType] = (stats.errors[errorType] || 0) + 1;
+  }
+
+  function createConnection(id) {
+    return new Promise((resolve) => {
+      const serverUrl = document.getElementById('serverUrl').value;
+      const timeout = parseInt(document.getElementById('connectionTimeout').value);
+      const subscribeMode = document.getElementById('subscribeMode').value;
+
+      let resolved = false;
+      let client = null;
+
+      const timeoutHandle = setTimeout(() => {
+        if (!resolved) {
+          stats.failed++;
+          trackError(new Error('Connection Timeout'));
+          log(`⏱️ Connection #${id} timed out`, 'error');
+
+          if (client) {
+            try {
+              client.deactivate();
+            } catch (e) {}
+          }
+
+          resolved = true;
+          updateStats();
+          resolve(null);
+        }
+      }, timeout);
+
+      try {
+        client = new StompJs.Client({
+          brokerURL: serverUrl,
+          reconnectDelay: 0, // Disable auto-reconnect for load testing
+          heartbeatIncoming: 5000,
+          heartbeatOutgoing: 5000,
+
+          debug: function(str) {
+            // Uncomment for verbose debugging
+            // log(`DEBUG #${id}: ${str}`, 'info');
+          },
+
+          onConnect: function(frame) {
+            if (!resolved) {
+              clearTimeout(timeoutHandle);
+              stats.connected++;
+              stats.active++;
+              stats.peak = Math.max(stats.peak, stats.active);
+
+              log(`✅ Connection #${id} established (Active: ${stats.active})`, 'success');
+
+              // Subscribe if enabled
+              if (subscribeMode === 'yes') {
+                const username = `loadtest_${id}`;
+                const queueName = `/queue/user.${username}.test`;
+
+                try {
+                  client.subscribe(queueName, function(message) {
+                    log(`📨 #${id} received: ${message.body.substring(0, 50)}...`, 'info');
+                  });
+                  log(`📡 #${id} subscribed to ${queueName}`, 'info');
+                } catch (e) {
+                  log(`⚠️ #${id} subscription failed: ${e.message}`, 'warning');
+                }
+              }
+
+              resolved = true;
+              updateStats();
+              resolve(client);
+            }
+          },
+
+          onStompError: function(frame) {
+            if (!resolved) {
+              clearTimeout(timeoutHandle);
+              stats.failed++;
+              const errorMsg = frame.headers['message'] || frame.body || 'STOMP Error';
+              trackError(new Error(errorMsg));
+              log(`❌ #${id} STOMP error: ${errorMsg}`, 'error');
+              resolved = true;
+              updateStats();
+              resolve(null);
+            }
+          },
+
+          onWebSocketClose: function(event) {
+            stats.active = Math.max(0, stats.active - 1);
+            log(`🔌 #${id} closed (Code: ${event.code}, Active: ${stats.active})`, 'warning');
+            updateStats();
+          },
+
+          onWebSocketError: function(error) {
+            if (!resolved) {
+              clearTimeout(timeoutHandle);
+              stats.failed++;
+              trackError(error);
+              log(`❌ #${id} WebSocket error: ${error}`, 'error');
+              resolved = true;
+              updateStats();
+              resolve(null);
+            }
+          }
+        });
+
+        client.activate();
+
+      } catch (error) {
+        if (!resolved) {
+          clearTimeout(timeoutHandle);
+          stats.failed++;
+          trackError(error);
+          log(`❌ #${id} exception: ${error.message}`, 'error');
+          resolved = true;
+          updateStats();
+          resolve(null);
+        }
+      }
+    });
+  }
+
+  async function startTest() {
+    if (isRunning) return;
+
+    // Reset stats
+    stats = {
+      attempted: 0,
+      connected: 0,
+      failed: 0,
+      active: 0,
+      peak: 0,
+      errors: {}
+    };
+    connections = [];
+    isRunning = true;
+    startTime = Date.now();
+
+    // Update UI
+    document.getElementById('startBtn').disabled = true;
+    document.getElementById('stopBtn').disabled = false;
+    document.getElementById('closeAllBtn').disabled = false;
+
+    const maxConnections = parseInt(document.getElementById('maxConnections').value);
+    const batchSize = parseInt(document.getElementById('batchSize').value);
+    const batchDelay = parseInt(document.getElementById('batchDelay').value);
+
+    log(`🚀 Starting load test: ${maxConnections} connections in batches of ${batchSize}`, 'info');
+    log(`⚙️ Server: ${document.getElementById('serverUrl').value}`, 'info');
+    log(`⚙️ Batch delay: ${batchDelay}ms, Timeout: ${document.getElementById('connectionTimeout').value}ms`, 'info');
+    log('─'.repeat(80), 'info');
+
+    for (let i = 0; i < maxConnections && isRunning; i += batchSize) {
+      const batchEnd = Math.min(i + batchSize, maxConnections);
+      const batch = [];
+
+      // Create batch
+      for (let j = i; j < batchEnd && isRunning; j++) {
+        stats.attempted++;
+        batch.push(createConnection(j + 1));
+      }
+
+      // Wait for batch to complete
+      const results = await Promise.all(batch);
+      connections.push(...results.filter(c => c !== null));
+
+      updateProgress(batchEnd, maxConnections);
+
+      // Delay before next batch
+      if (batchEnd < maxConnections && isRunning && batchDelay > 0) {
+        await new Promise(resolve => setTimeout(resolve, batchDelay));
+      }
+    }
+
+    const duration = ((Date.now() - startTime) / 1000).toFixed(2);
+    log('─'.repeat(80), 'info');
+    log(`✨ Test completed in ${duration}s`, 'success');
+    log(`📊 Peak concurrent connections: ${stats.peak}`, 'success');
+    log(`📊 Success rate: ${((stats.connected / stats.attempted) * 100).toFixed(1)}%`, 'success');
+
+    document.getElementById('startBtn').disabled = false;
+    document.getElementById('stopBtn').disabled = true;
+    isRunning = false;
+  }
+
+  function stopTest() {
+    if (!isRunning) return;
+
+    isRunning = false;
+    log('⏹️ Test stopped by user', 'warning');
+
+    document.getElementById('startBtn').disabled = false;
+    document.getElementById('stopBtn').disabled = true;
+  }
+
+  function closeAllConnections() {
+    log(`🔌 Closing all ${connections.length} active connections...`, 'warning');
+
+    connections.forEach((client, index) => {
+      if (client) {
+        try {
+          client.deactivate();
+        } catch (e) {
+          log(`⚠️ Error closing connection #${index + 1}: ${e.message}`, 'error');
+        }
+      }
+    });
+
+    connections = [];
+
+    setTimeout(() => {
+      log(`✅ All connections closed. Final active count: ${stats.active}`, 'success');
+      document.getElementById('closeAllBtn').disabled = true;
+    }, 1000);
+  }
+
+  // Cleanup on page unload
+  window.addEventListener('beforeunload', () => {
+    connections.forEach(client => {
+      if (client) {
+        try {
+          client.deactivate();
+        } catch (e) {}
+      }
+    });
+  });
+
+  // Initial log entry
+  log('🎯 WebSocket Load Tester ready', 'success');
+  log('📝 Configure settings above and click "Start Load Test"', 'info');
+</script>
+</body>
+</html>

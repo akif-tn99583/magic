@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WebSocket Chat Application</title>
+  <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+
+    /* Login Screen */
+    .login-container {
+      background: white;
+      border-radius: 20px;
+      padding: 40px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+      max-width: 400px;
+      width: 100%;
+    }
+
+    .login-container h1 {
+      color: #2c3e50;
+      margin-bottom: 10px;
+      text-align: center;
+    }
+
+    .login-container p {
+      color: #7f8c8d;
+      text-align: center;
+      margin-bottom: 30px;
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 8px;
+      color: #34495e;
+      font-weight: 600;
+    }
+
+    input[type="text"], input[type="url"] {
+      width: 100%;
+      padding: 12px 15px;
+      border: 2px solid #e0e0e0;
+      border-radius: 8px;
+      font-size: 14px;
+      transition: border-color 0.3s;
+    }
+
+    input[type="text"]:focus, input[type="url"]:focus {
+      outline: none;
+      border-color: #667eea;
+    }
+
+    button {
+      width: 100%;
+      padding: 14px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 20px rgba(102, 126, 234, 0.4);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    button:disabled {
+      background: #95a5a6;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /* Chat Screen */
+    .chat-container {
+      display: none;
+      background: white;
+      border-radius: 20px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+      max-width: 900px;
+      width: 100%;
+      height: 600px;
+      overflow: hidden;
+      flex-direction: column;
+    }
+
+    .chat-header {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .chat-header h2 {
+      margin: 0;
+      font-size: 20px;
+    }
+
+    .user-info {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+    }
+
+    .user-badge {
+      background: rgba(255, 255, 255, 0.2);
+      padding: 8px 15px;
+      border-radius: 20px;
+      font-size: 14px;
+    }
+
+    .logout-btn {
+      background: rgba(255, 255, 255, 0.2);
+      border: 2px solid white;
+      padding: 8px 20px;
+      border-radius: 20px;
+      color: white;
+      font-size: 14px;
+      cursor: pointer;
+      transition: background 0.3s;
+      width: auto;
+    }
+
+    .logout-btn:hover {
+      background: rgba(255, 255, 255, 0.3);
+      transform: none;
+      box-shadow: none;
+    }
+
+    .chat-recipient {
+      padding: 15px 20px;
+      background: #f8f9fa;
+      border-bottom: 1px solid #e0e0e0;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .chat-recipient input {
+      flex: 1;
+      padding: 10px 15px;
+      border: 2px solid #e0e0e0;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+
+    .chat-recipient input:focus {
+      outline: none;
+      border-color: #667eea;
+    }
+
+    .trip-id-input {
+      width: 150px;
+    }
+
+    .join-trip-btn {
+      width: auto;
+      padding: 10px 20px;
+      font-size: 14px;
+      border-radius: 8px;
+    }
+
+    .trip-info {
+      padding: 10px 20px;
+      background: #e8f5e9;
+      border-bottom: 1px solid #c8e6c9;
+      font-size: 13px;
+      color: #2e7d32;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .trip-info.disconnected {
+      background: #ffebee;
+      border-bottom: 1px solid #ffcdd2;
+      color: #c62828;
+    }
+
+    .chat-messages {
+      flex: 1;
+      padding: 20px;
+      overflow-y: auto;
+      background: #f5f5f5;
+    }
+
+    .message {
+      margin-bottom: 15px;
+      display: flex;
+      animation: slideIn 0.3s ease;
+    }
+
+    @keyframes slideIn {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .message.sent {
+      justify-content: flex-end;
+    }
+
+    .message.received {
+      justify-content: flex-start;
+    }
+
+    .message-bubble {
+      max-width: 60%;
+      padding: 12px 16px;
+      border-radius: 18px;
+      word-wrap: break-word;
+    }
+
+    .message.sent .message-bubble {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border-bottom-right-radius: 4px;
+    }
+
+    .message.received .message-bubble {
+      background: white;
+      color: #2c3e50;
+      border-bottom-left-radius: 4px;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+    }
+
+    .message-info {
+      font-size: 11px;
+      margin-top: 4px;
+      opacity: 0.7;
+    }
+
+    .message.sent .message-info {
+      text-align: right;
+    }
+
+    .message.received .message-info {
+      text-align: left;
+      color: #7f8c8d;
+    }
+
+    .sender-name {
+      font-weight: 600;
+      margin-bottom: 4px;
+      font-size: 12px;
+    }
+
+    .chat-input {
+      padding: 20px;
+      background: white;
+      border-top: 1px solid #e0e0e0;
+      display: flex;
+      gap: 10px;
+    }
+
+    .chat-input input {
+      flex: 1;
+      padding: 12px 15px;
+      border: 2px solid #e0e0e0;
+      border-radius: 25px;
+      font-size: 14px;
+    }
+
+    .chat-input input:focus {
+      outline: none;
+      border-color: #667eea;
+    }
+
+    .send-btn {
+      width: auto;
+      padding: 12px 30px;
+      border-radius: 25px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    }
+
+    .send-btn:disabled {
+      background: #e0e0e0;
+      color: #95a5a6;
+    }
+
+    .status-indicator {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 8px;
+    }
+
+    .status-indicator.connected {
+      background: #2ecc71;
+    }
+
+    .status-indicator.disconnected {
+      background: #e74c3c;
+    }
+
+    .empty-state {
+      text-align: center;
+      color: #95a5a6;
+      padding: 40px;
+    }
+
+    .empty-state h3 {
+      margin-bottom: 10px;
+      color: #7f8c8d;
+    }
+
+    /* Scrollbar styling */
+    .chat-messages::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .chat-messages::-webkit-scrollbar-track {
+      background: #f1f1f1;
+    }
+
+    .chat-messages::-webkit-scrollbar-thumb {
+      background: #667eea;
+      border-radius: 3px;
+    }
+
+    .chat-messages::-webkit-scrollbar-thumb:hover {
+      background: #764ba2;
+    }
+
+    @media (max-width: 768px) {
+      .chat-container {
+        height: 100vh;
+        max-width: 100%;
+        border-radius: 0;
+      }
+
+      .message-bubble {
+        max-width: 80%;
+      }
+
+      .trip-id-input {
+        width: 120px;
+      }
+    }
+  </style>
+</head>
+<body>
+<!-- Login Screen -->
+<div class="login-container" id="loginScreen">
+  <h1>💬 Chat Application</h1>
+  <p>Enter your details to start chatting</p>
+
+  <div class="form-group">
+    <label for="username">Your Username / User ID</label>
+    <input type="text" id="username" placeholder="e.g., USER001" required>
+  </div>
+
+  <div class="form-group">
+    <label for="tripIdLogin">Trip ID</label>
+    <input type="text" id="tripIdLogin" placeholder="e.g., TRIP123" value="TRIP123" required>
+  </div>
+
+  <div class="form-group">
+    <label for="wsUrlLogin">WebSocket Server URL</label>
+    <input type="url" id="wsUrlLogin" value="ws://localhost:8094/ws" placeholder="ws://localhost:8094/ws">
+  </div>
+
+  <button onclick="login()">Connect & Join Trip</button>
+</div>
+
+<!-- Chat Screen -->
+<div class="chat-container" id="chatScreen">
+  <div class="chat-header">
+    <h2>💬 Chat Application</h2>
+    <div class="user-info">
+      <div class="user-badge">
+        <span class="status-indicator connected" id="statusIndicator"></span>
+        <span id="currentUser"></span>
+      </div>
+      <button class="logout-btn" onclick="logout()">Logout</button>
+    </div>
+  </div>
+
+  <div class="trip-info" id="tripInfo">
+    <span>🚗</span>
+    <span>Connected to Trip: <strong id="currentTripId"></strong></span>
+  </div>
+
+  <div class="chat-recipient">
+    <input type="text" id="newTripId" placeholder="Enter new Trip ID" class="trip-id-input">
+    <button class="join-trip-btn" onclick="switchTrip()">Switch Trip</button>
+    <input type="text" id="receiverId" placeholder="Enter receiver's User ID (e.g., USER002)">
+  </div>
+
+  <div class="chat-messages" id="chatMessages">
+    <div class="empty-state">
+      <h3>👋 Welcome to Chat!</h3>
+      <p>Enter a receiver ID above and start chatting</p>
+    </div>
+  </div>
+
+  <div class="chat-input">
+    <input type="text" id="messageInput" placeholder="Type your message..." onkeypress="handleKeyPress(event)">
+    <button class="send-btn" onclick="sendMessage()" id="sendBtn">Send</button>
+  </div>
+</div>
+
+<script>
+  let stompClient = null;
+  let currentUsername = null;
+  let currentTripId = null;
+  let currentSubscription = null;
+
+  function login() {
+    const username = document.getElementById('username').value.trim();
+    const tripId = document.getElementById('tripIdLogin').value.trim();
+    const wsUrl = document.getElementById('wsUrlLogin').value.trim();
+
+    if (!username) {
+      alert('Please enter your username');
+      return;
+    }
+
+    if (!tripId) {
+      alert('Please enter Trip ID');
+      return;
+    }
+
+    if (!wsUrl) {
+      alert('Please enter WebSocket server URL');
+      return;
+    }
+
+    currentUsername = username;
+    currentTripId = tripId;
+
+    // Connect to WebSocket
+    console.log('Connecting to:', wsUrl);
+    const socket = new WebSocket(wsUrl);
+    stompClient = Stomp.over(socket);
+    stompClient.debug = null; // Disable console debug
+
+    stompClient.connect({}, function(frame) {
+      console.log('Connected:', frame);
+
+      // Subscribe to trip topic
+      subscribeToTrip(currentTripId);
+
+      // Switch to chat screen
+      document.getElementById('loginScreen').style.display = 'none';
+      document.getElementById('chatScreen').style.display = 'flex';
+      document.getElementById('currentUser').textContent = currentUsername;
+      document.getElementById('currentTripId').textContent = currentTripId;
+      document.getElementById('newTripId').value = '';
+
+      console.log('Login successful!');
+    }, function(error) {
+      console.error('Connection error:', error);
+      alert('Failed to connect to WebSocket server. Please check the URL and try again.');
+    });
+  }
+
+  function subscribeToTrip(tripId) {
+    // Unsubscribe from previous trip if exists
+    if (currentSubscription) {
+      currentSubscription.unsubscribe();
+      console.log('Unsubscribed from previous trip');
+    }
+
+    // Subscribe to new trip topic
+    const topicDestination = `/topic/trip.${tripId}.chat`;
+    console.log('Subscribing to:', topicDestination);
+
+    currentSubscription = stompClient.subscribe(topicDestination, function(message) {
+      console.log('Received message:', message.body);
+      const event = JSON.parse(message.body);
+
+      // Filter: Only display messages where current user is sender or receiver
+      if (event.sender_id === currentUsername || event.receiver_id === currentUsername) {
+        displayReceivedMessage(event);
+      } else {
+        console.log('Ignoring message not for current user:', event);
+      }
+    });
+
+    currentTripId = tripId;
+    console.log('Successfully subscribed to trip:', tripId);
+  }
+
+  function switchTrip() {
+    const newTripId = document.getElementById('newTripId').value.trim();
+
+    if (!newTripId) {
+      alert('Please enter a Trip ID');
+      return;
+    }
+
+    if (!stompClient || !stompClient.connected) {
+      alert('Not connected to WebSocket server');
+      return;
+    }
+
+    if (newTripId === currentTripId) {
+      alert('Already connected to this trip');
+      return;
+    }
+
+    // Clear chat messages
+    document.getElementById('chatMessages').innerHTML = `
+      <div class="empty-state">
+        <h3>👋 Welcome to Trip ${newTripId}!</h3>
+        <p>Enter a receiver ID above and start chatting</p>
+      </div>
+    `;
+
+    // Subscribe to new trip
+    subscribeToTrip(newTripId);
+
+    // Update UI
+    document.getElementById('currentTripId').textContent = newTripId;
+    document.getElementById('newTripId').value = '';
+
+    console.log('Switched to trip:', newTripId);
+  }
+
+  function logout() {
+    if (stompClient !== null) {
+      if (currentSubscription) {
+        currentSubscription.unsubscribe();
+      }
+      stompClient.disconnect();
+    }
+
+    // Clear chat
+    document.getElementById('chatMessages').innerHTML = `
+      <div class="empty-state">
+        <h3>👋 Welcome to Chat!</h3>
+        <p>Enter a receiver ID above and start chatting</p>
+      </div>
+    `;
+
+    // Switch back to login screen
+    document.getElementById('chatScreen').style.display = 'none';
+    document.getElementById('loginScreen').style.display = 'block';
+
+    currentUsername = null;
+    currentTripId = null;
+    currentSubscription = null;
+
+    // Update status indicator
+    document.getElementById('statusIndicator').className = 'status-indicator disconnected';
+  }
+
+  function sendMessage() {
+    const receiverId = document.getElementById('receiverId').value.trim();
+    const messageContent = document.getElementById('messageInput').value.trim();
+
+    if (!currentTripId) {
+      alert('Not connected to any trip');
+      return;
+    }
+
+    if (!receiverId) {
+      alert('Please enter receiver ID');
+      return;
+    }
+
+    if (!messageContent) {
+      alert('Please enter a message');
+      return;
+    }
+
+    const message = {
+      trip_id: currentTripId,
+      sender_id: currentUsername,
+      receiver_id: receiverId,
+      message_type: "TEXT",
+      content: messageContent,
+      sent_at: new Date().toISOString()
+    };
+
+    console.log('Sending message:', message);
+
+    try {
+      stompClient.send("/app/chat/send", {}, JSON.stringify(message));
+
+      // Display sent message
+      displaySentMessage(message);
+
+      // Clear input
+      document.getElementById('messageInput').value = '';
+
+    } catch (error) {
+      console.error('Failed to send message:', error);
+      alert('Failed to send message. Please try again.');
+    }
+  }
+
+  function displaySentMessage(message) {
+    const messagesDiv = document.getElementById('chatMessages');
+
+    // Remove empty state if exists
+    const emptyState = messagesDiv.querySelector('.empty-state');
+    if (emptyState) {
+      emptyState.remove();
+    }
+
+    const messageDiv = document.createElement('div');
+    messageDiv.className = 'message sent';
+
+    const time = new Date(message.sent_at).toLocaleTimeString();
+
+    messageDiv.innerHTML = `
+      <div class="message-bubble">
+        <div>${message.content}</div>
+        <div class="message-info">To: ${message.receiver_id} • ${time}</div>
+      </div>
+    `;
+
+    messagesDiv.appendChild(messageDiv);
+    messagesDiv.scrollTop = messagesDiv.scrollHeight;
+  }
+
+  function displayReceivedMessage(event) {
+    const messagesDiv = document.getElementById('chatMessages');
+
+    // Remove empty state if exists
+    const emptyState = messagesDiv.querySelector('.empty-state');
+    if (emptyState) {
+      emptyState.remove();
+    }
+
+    // Determine if this is a sent or received message
+    const isSent = event.sender_id === currentUsername;
+
+    const messageDiv = document.createElement('div');
+    messageDiv.className = isSent ? 'message sent' : 'message received';
+
+    const time = event.sent_at ? new Date(event.sent_at).toLocaleTimeString() : new Date().toLocaleTimeString();
+
+    if (isSent) {
+      // Message sent by current user (echo from server)
+      messageDiv.innerHTML = `
+        <div class="message-bubble">
+          <div>${event.content}</div>
+          <div class="message-info">To: ${event.receiver_id} • ${time}</div>
+        </div>
+      `;
+    } else {
+      // Message received from another user
+      messageDiv.innerHTML = `
+        <div class="message-bubble">
+          <div class="sender-name">From: ${event.sender_id}</div>
+          <div>${event.content}</div>
+          <div class="message-info">${time}</div>
+        </div>
+      `;
+    }
+
+    messagesDiv.appendChild(messageDiv);
+    messagesDiv.scrollTop = messagesDiv.scrollHeight;
+  }
+
+  function handleKeyPress(event) {
+    if (event.key === 'Enter') {
+      sendMessage();
+    }
+  }
+
+  // Handle page unload
+  window.addEventListener('beforeunload', function() {
+    if (stompClient !== null) {
+      if (currentSubscription) {
+        currentSubscription.unsubscribe();
+      }
+      stompClient.disconnect();
+    }
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WebSocket STOMP Client</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/sockjs-client/1.6.1/sockjs.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/stomp.js/2.3.3/stomp.min.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      background: white;
+      border-radius: 15px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.1);
+      overflow: hidden;
+    }
+
+    .header {
+      background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+      color: white;
+      padding: 20px;
+      text-align: center;
+    }
+
+    .status {
+      padding: 15px;
+      margin: 20px;
+      border-radius: 10px;
+      font-weight: bold;
+      text-align: center;
+      transition: all 0.3s ease;
+    }
+
+    .status.disconnected {
+      background: #ffebee;
+      color: #c62828;
+      border: 2px solid #ef5350;
+    }
+
+    .status.connected {
+      background: #e8f5e8;
+      color: #2e7d32;
+      border: 2px solid #4caf50;
+    }
+
+    .main-content {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      padding: 20px;
+    }
+
+    .panel {
+      background: #f8f9fa;
+      border-radius: 10px;
+      padding: 20px;
+      border: 1px solid #e9ecef;
+    }
+
+    .panel h3 {
+      margin-bottom: 15px;
+      color: #495057;
+      border-bottom: 2px solid #007bff;
+      padding-bottom: 10px;
+    }
+
+    .form-group {
+      margin-bottom: 15px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 5px;
+      font-weight: 600;
+      color: #495057;
+    }
+
+    input, textarea, button {
+      width: 100%;
+      padding: 12px;
+      border: 2px solid #dee2e6;
+      border-radius: 8px;
+      font-size: 14px;
+      transition: all 0.3s ease;
+    }
+
+    input:focus, textarea:focus {
+      outline: none;
+      border-color: #007bff;
+      box-shadow: 0 0 0 3px rgba(0,123,255,0.1);
+    }
+
+    button {
+      background: linear-gradient(135deg, #007bff 0%, #0056b3 100%);
+      color: white;
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 5px 15px rgba(0,123,255,0.3);
+    }
+
+    button:disabled {
+      background: #6c757d;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
+
+    .disconnect-btn {
+      background: linear-gradient(135deg, #dc3545 0%, #c82333 100%);
+    }
+
+    .disconnect-btn:hover {
+      box-shadow: 0 5px 15px rgba(220,53,69,0.3);
+    }
+
+    .messages {
+      grid-column: 1 / -1;
+      max-height: 400px;
+      overflow-y: auto;
+      background: #ffffff;
+      border: 2px solid #e9ecef;
+      border-radius: 10px;
+      padding: 15px;
+    }
+
+    .message {
+      margin-bottom: 12px;
+      padding: 12px;
+      border-radius: 8px;
+      animation: slideIn 0.3s ease;
+    }
+
+    @keyframes slideIn {
+      from {
+        opacity: 0;
+        transform: translateY(20px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .message.notification {
+      background: #e3f2fd;
+      border-left: 4px solid #2196f3;
+    }
+
+    .message.broadcast {
+      background: #f3e5f5;
+      border-left: 4px solid #9c27b0;
+    }
+
+    .message.sent {
+      background: #e8f5e8;
+      border-left: 4px solid #4caf50;
+    }
+
+    .message.error {
+      background: #ffebee;
+      border-left: 4px solid #f44336;
+    }
+
+    .message-time {
+      font-size: 12px;
+      color: #6c757d;
+      margin-top: 5px;
+    }
+
+    .user-info {
+      background: #fff3cd;
+      border: 1px solid #ffeaa7;
+      border-radius: 8px;
+      padding: 15px;
+      margin-bottom: 20px;
+    }
+
+    .active-users {
+      background: #d1ecf1;
+      border: 1px solid #bee5eb;
+      border-radius: 8px;
+      padding: 15px;
+      margin-top: 20px;
+    }
+
+    .user-badge {
+      display: inline-block;
+      background: #007bff;
+      color: white;
+      padding: 4px 8px;
+      border-radius: 12px;
+      font-size: 12px;
+      margin: 2px;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>🚀 WebSocket STOMP Client</h1>
+    <p>Real-time messaging with Spring WebSocket</p>
+  </div>
+
+  <div id="status" class="status disconnected">
+    ❌ Disconnected
+  </div>
+
+  <div class="main-content">
+    <!-- Connection Panel -->
+    <div class="panel">
+      <h3>🔌 Connection</h3>
+      <div class="form-group">
+        <label for="userId">User ID:</label>
+        <input type="text" id="userId" value="user123" placeholder="Enter your user ID">
+      </div>
+      <div class="form-group">
+        <label for="serverUrl">Server URL:</label>
+        <input type="text" id="serverUrl" value="ws://localhost:8094/ws" placeholder="WebSocket server URL">
+      </div>
+      <button id="connectBtn" onclick="connect()">Connect</button>
+      <button id="disconnectBtn" class="disconnect-btn" onclick="disconnect()" disabled>Disconnect</button>
+
+      <div id="userInfo" class="user-info" style="display: none;">
+        <strong>Connected as:</strong> <span id="currentUser"></span><br>
+        <strong>Session ID:</strong> <span id="sessionId"></span>
+      </div>
+    </div>
+
+    <!-- Send Message Panel -->
+    <div class="panel">
+      <h3>📤 Send Messages</h3>
+      <div class="form-group">
+        <label for="targetUser">Target User ID:</label>
+        <input type="text" id="targetUser" placeholder="user456">
+      </div>
+      <div class="form-group">
+        <label for="privateMessage">Private Message:</label>
+        <textarea id="privateMessage" rows="3" placeholder="Enter your private message"></textarea>
+      </div>
+      <button onclick="sendPrivateMessage()" disabled id="sendPrivateBtn">Send Private Message</button>
+
+      <div class="form-group" style="margin-top: 20px;">
+        <label for="broadcastMessage">Broadcast Message:</label>
+        <textarea id="broadcastMessage" rows="3" placeholder="Enter broadcast message"></textarea>
+      </div>
+      <button onclick="sendBroadcastMessage()" disabled id="sendBroadcastBtn">Send Broadcast</button>
+    </div>
+
+    <!-- Messages Panel -->
+    <div class="panel">
+      <h3>📨 Messages</h3>
+      <div id="messages" class="messages">
+        <div class="message notification">
+          <strong>Welcome!</strong> Connect to start receiving messages.
+          <div class="message-time">Ready to connect</div>
+        </div>
+      </div>
+      <button onclick="clearMessages()" style="margin-top: 10px;">Clear Messages</button>
+    </div>
+
+    <!-- Server Commands Panel -->
+    <div class="panel">
+      <h3>🖥️ Server Commands</h3>
+      <p>Use these to test server-initiated messages:</p>
+      <div class="form-group">
+        <label>Send via REST API:</label>
+        <button onclick="testServerMessage()">Test Server → Client Message</button>
+      </div>
+      <div class="form-group">
+        <button onclick="testBroadcast()">Test Server Broadcast</button>
+      </div>
+      <div class="form-group">
+        <button onclick="getActiveUsers()">Get Active Users</button>
+      </div>
+
+      <div id="activeUsers" class="active-users" style="display: none;">
+        <strong>Active Users:</strong>
+        <div id="usersList"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let stompClient = null;
+  let isConnected = false;
+  let currentUserId = null;
+
+  function connect() {
+    const userId = document.getElementById('userId').value.trim();
+    const serverUrl = document.getElementById('serverUrl').value.trim();
+
+    if (!userId) {
+      addMessage('Please enter a User ID', 'error');
+      return;
+    }
+
+    currentUserId = userId;
+
+    // Create SockJS connection
+    const socket = new WebSocket(serverUrl);
+    stompClient = Stomp.over(socket);
+
+    // Enable debug for development
+    stompClient.debug = function(str) {
+      console.log('STOMP: ' + str);
+    };
+
+    // Connection headers
+    const headers = {
+      'userId': userId
+    };
+
+    // Connect
+    stompClient.connect(headers, onConnected, onError);
+
+    addMessage(`Connecting as ${userId}...`, 'notification');
+  }
+
+  function onConnected(frame) {
+    isConnected = true;
+    updateConnectionStatus(true);
+
+    addMessage('✅ Connected successfully!', 'notification');
+
+    // Subscribe to user-specific notifications
+    stompClient.subscribe('/user/queue/notifications', function(message) {
+      const content = message.body;
+      addMessage(`🔔 Private: ${content}`, 'notification');
+    });
+
+    // Subscribe to broadcast messages
+    stompClient.subscribe('/topic/general', function(message) {
+      const content = message.body;
+      addMessage(`📢 Broadcast: ${content}`, 'broadcast');
+    });
+
+    // Show user info
+    document.getElementById('currentUser').textContent = currentUserId;
+    document.getElementById('sessionId').textContent = stompClient.ws._transport.url.split('/').slice(-2, -1)[0] || 'N/A';
+    document.getElementById('userInfo').style.display = 'block';
+
+    addMessage('🎯 Subscribed to notifications and broadcasts', 'notification');
+  }
+
+  function onError(error) {
+    console.error('WebSocket connection error:', error);
+    addMessage(`❌ Connection failed: ${error}`, 'error');
+    updateConnectionStatus(false);
+  }
+
+  function disconnect() {
+    if (stompClient && isConnected) {
+      stompClient.disconnect(function() {
+        addMessage('👋 Disconnected', 'notification');
+      });
+    }
+    updateConnectionStatus(false);
+  }
+
+  function sendPrivateMessage() {
+    const targetUser = document.getElementById('targetUser').value.trim();
+    const message = document.getElementById('privateMessage').value.trim();
+
+    if (!targetUser || !message) {
+      addMessage('Please enter target user and message', 'error');
+      return;
+    }
+
+    if (stompClient && isConnected) {
+      const messageObj = {
+        targetUser: targetUser,
+        content: message
+      };
+
+      stompClient.send('/app/send-to-user', {}, JSON.stringify(messageObj));
+      addMessage(`📤 Sent to ${targetUser}: ${message}`, 'sent');
+      document.getElementById('privateMessage').value = '';
+    }
+  }
+
+  function sendBroadcastMessage() {
+    const message = document.getElementById('broadcastMessage').value.trim();
+
+    if (!message) {
+      addMessage('Please enter a broadcast message', 'error');
+      return;
+    }
+
+    if (stompClient && isConnected) {
+      stompClient.send('/app/broadcast', {}, message);
+      addMessage(`📢 Broadcasted: ${message}`, 'sent');
+      document.getElementById('broadcastMessage').value = '';
+    }
+  }
+
+  // Test server-initiated messages via REST API
+  async function testServerMessage() {
+    if (!currentUserId) {
+      addMessage('Connect first to test server messages', 'error');
+      return;
+    }
+
+    try {
+      const response = await fetch(`http://localhost:8094/api/websocket/send/${currentUserId}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify('Server-initiated message test!')
+      });
+
+      if (response.ok) {
+        addMessage('🖥️ Server message request sent', 'notification');
+      } else {
+        addMessage('❌ Server request failed', 'error');
+      }
+    } catch (error) {
+      addMessage(`❌ Server request error: ${error.message}`, 'error');
+    }
+  }
+
+  async function testBroadcast() {
+    try {
+      const response = await fetch('http://localhost:8094/api/websocket/broadcast', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify('Server broadcast test message!')
+      });
+
+      if (response.ok) {
+        addMessage('🖥️ Server broadcast request sent', 'notification');
+      } else {
+        addMessage('❌ Server broadcast failed', 'error');
+      }
+    } catch (error) {
+      addMessage(`❌ Server broadcast error: ${error.message}`, 'error');
+    }
+  }
+
+  async function getActiveUsers() {
+    try {
+      const response = await fetch('http://localhost:8094/api/websocket/active-users');
+      if (response.ok) {
+        const users = await response.json();
+        const usersList = document.getElementById('usersList');
+        usersList.innerHTML = users.map(user => `<span class="user-badge">${user}</span>`).join('');
+        document.getElementById('activeUsers').style.display = 'block';
+        addMessage(`👥 Active users: ${users.join(', ')}`, 'notification');
+      } else {
+        addMessage('❌ Failed to get active users', 'error');
+      }
+    } catch (error) {
+      addMessage(`❌ Active users error: ${error.message}`, 'error');
+    }
+  }
+
+  function updateConnectionStatus(connected) {
+    const statusElement = document.getElementById('status');
+    const connectBtn = document.getElementById('connectBtn');
+    const disconnectBtn = document.getElementById('disconnectBtn');
+    const sendPrivateBtn = document.getElementById('sendPrivateBtn');
+    const sendBroadcastBtn = document.getElementById('sendBroadcastBtn');
+
+    if (connected) {
+      statusElement.textContent = '✅ Connected';
+      statusElement.className = 'status connected';
+      connectBtn.disabled = true;
+      disconnectBtn.disabled = false;
+      sendPrivateBtn.disabled = false;
+      sendBroadcastBtn.disabled = false;
+    } else {
+      statusElement.textContent = '❌ Disconnected';
+      statusElement.className = 'status disconnected';
+      connectBtn.disabled = false;
+      disconnectBtn.disabled = true;
+      sendPrivateBtn.disabled = true;
+      sendBroadcastBtn.disabled = true;
+      document.getElementById('userInfo').style.display = 'none';
+      document.getElementById('activeUsers').style.display = 'none';
+      isConnected = false;
+      currentUserId = null;
+    }
+  }
+
+  function addMessage(content, type) {
+    const messagesDiv = document.getElementById('messages');
+    const messageDiv = document.createElement('div');
+    messageDiv.className = `message ${type}`;
+
+    const now = new Date();
+    const timeString = now.toLocaleTimeString();
+
+    messageDiv.innerHTML = `
+                <div>${content}</div>
+                <div class="message-time">${timeString}</div>
+            `;
+
+    messagesDiv.appendChild(messageDiv);
+    messagesDiv.scrollTop = messagesDiv.scrollHeight;
+  }
+
+  function clearMessages() {
+    document.getElementById('messages').innerHTML = '';
+  }
+
+  // Handle page unload
+  window.addEventListener('beforeunload', function() {
+    if (stompClient && isConnected) {
+      stompClient.disconnect();
+    }
+  });
+
+  // Enter key handling
+  document.addEventListener('keypress', function(e) {
+    if (e.key === 'Enter' && e.ctrlKey) {
+      if (document.activeElement.id === 'privateMessage') {
+        sendPrivateMessage();
+      } else if (document.activeElement.id === 'broadcastMessage') {
+        sendBroadcastMessage();
+      }
+    }
+  });
+</script>
+</body>
+</html>

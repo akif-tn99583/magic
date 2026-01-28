@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Driver - Available Rides</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #f5f7fa;
+      color: #2d3748;
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    .header {
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .user-info {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+    }
+
+    .user-avatar {
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      background: #38a169;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-weight: bold;
+      font-size: 18px;
+    }
+
+    .user-details h3 {
+      margin: 0;
+      font-size: 18px;
+    }
+
+    .user-details p {
+      margin: 0;
+      color: #666;
+      font-size: 14px;
+    }
+
+    .user-selector {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .user-selector select {
+      padding: 8px 12px;
+      border: 2px solid #e2e8f0;
+      border-radius: 6px;
+      background: white;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 400px;
+      gap: 20px;
+    }
+
+    .main-content {
+      background: white;
+      border-radius: 12px;
+      padding: 30px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      min-height: 600px;
+    }
+
+    .sidebar {
+      background: white;
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      height: fit-content;
+    }
+
+    .main-content h1 {
+      margin-bottom: 30px;
+      color: #2d3748;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .refresh-section {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 30px;
+      padding: 20px;
+      background: #f8f9fa;
+      border-radius: 10px;
+      border: 1px solid #e9ecef;
+    }
+
+    .refresh-info {
+      color: #666;
+      font-size: 14px;
+    }
+
+    .rides-list {
+      display: grid;
+      gap: 20px;
+    }
+
+    .ride-card {
+      background: #f8f9fa;
+      border: 1px solid #e9ecef;
+      border-radius: 10px;
+      padding: 25px;
+      transition: all 0.3s;
+      position: relative;
+    }
+
+    .ride-card:hover {
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      transform: translateY(-2px);
+    }
+
+    .ride-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: start;
+      margin-bottom: 20px;
+    }
+
+    .trip-info h3 {
+      margin: 0 0 5px 0;
+      color: #2d3748;
+      font-size: 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .passenger-info {
+      color: #666;
+      font-size: 14px;
+      margin-bottom: 10px;
+    }
+
+    .trip-route {
+      color: #666;
+      font-size: 14px;
+      margin-bottom: 15px;
+      padding: 12px;
+      background: white;
+      border-radius: 6px;
+      border: 1px solid #e2e8f0;
+    }
+
+    .route-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .route-item:last-child {
+      margin-bottom: 0;
+    }
+
+    .fare-info {
+      text-align: right;
+    }
+
+    .current-fare {
+      font-size: 28px;
+      font-weight: bold;
+      color: #38a169;
+      margin: 0;
+    }
+
+    .fare-range {
+      font-size: 12px;
+      color: #666;
+      margin-bottom: 5px;
+    }
+
+    .auto-accept-info {
+      font-size: 12px;
+      color: #e53e3e;
+      font-weight: bold;
+    }
+
+    .bid-status-badge {
+      position: absolute;
+      top: 15px;
+      right: 15px;
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: bold;
+      text-transform: uppercase;
+    }
+
+    .status-pending { background: #fff3cd; color: #856404; }
+    .status-accepted { background: #d4edda; color: #155724; }
+    .status-rejected { background: #f8d7da; color: #721c24; }
+    .status-countered { background: #cce5ff; color: #004085; }
+
+    .ride-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr 1fr;
+      gap: 15px;
+      margin-bottom: 20px;
+      padding: 15px;
+      background: white;
+      border-radius: 8px;
+      border: 1px solid #e2e8f0;
+    }
+
+    .stat-item {
+      text-align: center;
+      font-size: 14px;
+    }
+
+    .stat-value {
+      font-weight: bold;
+      color: #2d3748;
+      margin-bottom: 2px;
+    }
+
+    .stat-label {
+      color: #666;
+      font-size: 12px;
+    }
+
+    .bid-actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .counter-input {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      margin-top: 10px;
+      padding: 15px;
+      background: white;
+      border-radius: 6px;
+      border: 1px solid #e2e8f0;
+      flex-wrap: wrap;
+    }
+
+    .counter-input.active {
+      display: flex;
+    }
+
+    .counter-input input {
+      width: 120px;
+      padding: 10px;
+      border: 2px solid #e2e8f0;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+
+    .counter-input textarea {
+      width: 250px;
+      padding: 10px;
+      border: 2px solid #e2e8f0;
+      border-radius: 6px;
+      font-size: 14px;
+      resize: vertical;
+      min-height: 50px;
+    }
+
+    .btn {
+      padding: 10px 16px;
+      border: none;
+      border-radius: 6px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.3s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-size: 14px;
+    }
+
+    .btn-refresh { background: #4299e1; color: white; }
+    .btn-accept { background: #48bb78; color: white; }
+    .btn-reject { background: #e53e3e; color: white; }
+    .btn-counter { background: #805ad5; color: white; }
+    .btn-submit { background: #ed8936; color: white; }
+    .btn-cancel { background: #666; color: white; }
+
+    .btn:hover {
+      opacity: 0.9;
+      transform: translateY(-1px);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .sidebar h3 {
+      margin-bottom: 15px;
+      color: #2d3748;
+    }
+
+    .driver-stats-sidebar {
+      background: linear-gradient(135deg, #38a169 0%, #48bb78 100%);
+      color: white;
+      padding: 20px;
+      border-radius: 10px;
+      margin-bottom: 20px;
+    }
+
+    .driver-stats-sidebar h4 {
+      margin-bottom: 15px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 15px;
+    }
+
+    .stat-card {
+      background: rgba(255, 255, 255, 0.1);
+      padding: 15px;
+      border-radius: 8px;
+      text-align: center;
+    }
+
+    .stat-card-value {
+      font-size: 20px;
+      font-weight: bold;
+      margin-bottom: 5px;
+    }
+
+    .stat-card-label {
+      font-size: 12px;
+      opacity: 0.9;
+    }
+
+    .log-area {
+      max-height: 400px;
+      overflow-y: auto;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      background: #f8f9fa;
+    }
+
+    .log-item {
+      padding: 12px;
+      border-bottom: 1px solid #e9ecef;
+      font-size: 13px;
+    }
+
+    .log-item:last-child {
+      border-bottom: none;
+    }
+
+    .log-method {
+      font-weight: bold;
+      color: #2d3748;
+    }
+
+    .log-time {
+      color: #666;
+      font-size: 11px;
+    }
+
+    .log-status {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-size: 11px;
+      font-weight: bold;
+    }
+
+    .log-success { background: #c6f6d5; color: #22543d; }
+    .log-error { background: #fed7d7; color: #742a2a; }
+    .log-pending { background: #fef5e7; color: #744210; }
+
+    .log-details {
+      margin-top: 8px;
+      padding: 8px;
+      background: white;
+      border-radius: 4px;
+      font-family: 'Courier New', monospace;
+      font-size: 11px;
+      max-height: 100px;
+      overflow-y: auto;
+    }
+
+    .clear-logs-btn {
+      width: 100%;
+      padding: 8px;
+      background: #666;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      margin-bottom: 10px;
+      font-size: 12px;
+    }
+
+    .empty-state {
+      text-align: center;
+      color: #666;
+      padding: 60px 20px;
+      background: #f8f9fa;
+      border-radius: 10px;
+      border: 1px solid #e9ecef;
+    }
+
+    .empty-state h3 {
+      margin-bottom: 10px;
+      color: #666;
+    }
+
+    .alert-info {
+      background: #bee3f8;
+      color: #2a69ac;
+      padding: 15px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    @media (max-width: 768px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+
+      .refresh-section {
+        flex-direction: column;
+        gap: 15px;
+        text-align: center;
+      }
+
+      .ride-stats {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .counter-input {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .counter-input input,
+      .counter-input textarea {
+        width: 100%;
+      }
+
+      .stats-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div class="user-info">
+      <div class="user-avatar" id="user-avatar">D</div>
+      <div class="user-details">
+        <h3 id="user-name">Mike Driver</h3>
+        <p>Available for rides</p>
+      </div>
+    </div>
+    <div class="user-selector">
+      <label>Login as:</label>
+      <select id="driver-select" onchange="switchDriver()">
+        <option value="driver_001">driver_001 (Mike Driver)</option>
+        <option value="driver_002">driver_002 (Sarah Wheeler)</option>
+        <option value="driver_003">driver_003 (Alex Rider)</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- Main Content Area -->
+    <div class="main-content">
+      <h1>🚗 Available Rides</h1>
+
+      <div class="alert-info">
+        <span>ℹ️</span>
+        <span>These are active bidding sessions where passengers are looking for rides. Bid competitively!</span>
+      </div>
+
+      <!-- Refresh Section -->
+      <div class="refresh-section">
+        <div class="refresh-info">
+          <div><strong>Last Updated:</strong> <span id="last-updated">Never</span></div>
+          <div><strong>Available Rides:</strong> <span id="rides-count">0</span></div>
+        </div>
+        <button class="btn btn-refresh" onclick="loadAvailableRides()">
+          🔄 Refresh Available Rides
+        </button>
+      </div>
+
+      <!-- Rides List -->
+      <div id="rides-container">
+        <div id="rides-list" class="rides-list">
+          <div class="empty-state">
+            <h3>🚕 No Rides Available</h3>
+            <p>Click "Refresh Available Rides" to check for new ride requests.</p>
+            <p style="margin-top: 15px; font-size: 14px; color: #999;">
+              💡 New ride requests appear here when passengers create bidding sessions
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sidebar -->
+    <div class="sidebar">
+      <!-- Driver Stats -->
+      <div class="driver-stats-sidebar">
+        <h4>📊 Your Performance</h4>
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-card-value" id="active-bids-count">0</div>
+            <div class="stat-card-label">Active Bids</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-value" id="today-earnings">$0</div>
+            <div class="stat-card-label">Today</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-value" id="acceptance-rate">0%</div>
+            <div class="stat-card-label">Accept Rate</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-value" id="avg-rating">4.8</div>
+            <div class="stat-card-label">Rating</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- API Logs -->
+      <h3>📡 API Activity Log</h3>
+      <button class="clear-logs-btn" onclick="clearLogs()">Clear Logs</button>
+      <div id="api-logs" class="log-area">
+        <div class="log-item">
+          <div class="log-time">Driver interface ready...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Global state
+  let currentDriver = 'driver_001';
+  let availableRides = [];
+  let activeBidsCount = 0;
+
+  const API_BASE = 'http://10.70.33.241:8088/api/v1/bidding';
+
+  const DRIVER_DATA = {
+    'driver_001': { name: 'Mike Driver', avatar: 'M', rating: 4.8 },
+    'driver_002': { name: 'Sarah Wheeler', avatar: 'S', rating: 4.6 },
+    'driver_003': { name: 'Alex Rider', avatar: 'A', rating: 4.9 }
+  };
+
+  // Initialize
+  document.addEventListener('DOMContentLoaded', function() {
+    switchDriver();
+    updateDriverStats();
+  });
+
+  function switchDriver() {
+    currentDriver = document.getElementById('driver-select').value;
+    const driverData = DRIVER_DATA[currentDriver];
+
+    document.getElementById('user-avatar').textContent = driverData.avatar;
+    document.getElementById('user-name').textContent = driverData.name;
+    document.getElementById('avg-rating').textContent = driverData.rating;
+
+    // Clear current rides data
+    availableRides = [];
+    document.getElementById('rides-list').innerHTML = `
+                <div class="empty-state">
+                    <h3>🚕 No Rides Available</h3>
+                    <p>Click "Refresh Available Rides" to check for new ride requests.</p>
+                    <p style="margin-top: 15px; font-size: 14px; color: #999;">
+                        💡 New ride requests appear here when passengers create bidding sessions
+                    </p>
+                </div>
+            `;
+
+    logAPI('SWITCH', `Switched to ${driverData.name}`, {}, 'SUCCESS');
+  }
+
+  // API Functions
+  async function makeRequest(endpoint, options = {}) {
+    const url = `${API_BASE}${endpoint}`;
+    const method = options.method || 'GET';
+
+    logAPI(method, endpoint, 'Loading...', 'PENDING');
+
+    try {
+      const response = await fetch(url, {
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer token-${currentDriver}`,
+          ...options.headers
+        },
+        ...options
+      });
+
+      const data = await response.json();
+      logAPI(method, endpoint, data, response.status === 200 ? 'SUCCESS' : 'ERROR');
+
+      return { data, status: response.status };
+    } catch (error) {
+      logAPI(method, endpoint, { error: error.message }, 'ERROR');
+      throw error;
+    }
+  }
+
+  async function loadAvailableRides() {
+    try {
+      const result = await makeRequest(`/active-bids?participant_id=${currentDriver}`);
+
+      if (result.data && result.data.data) {
+        // Handle both array and object responses
+        const ridesData = Array.isArray(result.data.data) ? result.data.data : [result.data.data];
+        availableRides = ridesData;
+        displayAvailableRides(availableRides);
+        updateLastUpdated();
+      } else {
+        // No rides available
+        availableRides = [];
+        displayAvailableRides([]);
+        updateLastUpdated();
+      }
+    } catch (error) {
+      console.error('Error loading available rides:', error);
+      alert('❌ Failed to load available rides');
+    }
+  }
+
+  function displayAvailableRides(rides) {
+    const ridesList = document.getElementById('rides-list');
+    const ridesCount = document.getElementById('rides-count');
+
+    ridesCount.textContent = rides.length;
+
+    if (!rides || rides.length === 0) {
+      ridesList.innerHTML = `
+                    <div class="empty-state">
+                        <h3>😔 No Rides Available Right Now</h3>
+                        <p>There are currently no active ride requests in your area.</p>
+                        <p style="margin-top: 15px; font-size: 14px; color: #999;">
+                            🔄 Try refreshing in a few minutes or check back later
+                        </p>
+                    </div>
+                `;
+      return;
+    }
+
+    ridesList.innerHTML = '';
+
+    // Handle the case where rides might be nested in active_sessions
+    const ridesSessions = rides.flatMap(ride => ride.active_sessions || [ride]);
+
+    ridesSessions.forEach((session, index) => {
+      const rideCard = document.createElement('div');
+      rideCard.className = 'ride-card';
+      rideCard.id = `ride-${session.session_id || index}`;
+
+      // Extract ride information
+      const sessionId = session.session_id || `session_${index}`;
+      const tripId = session.trip_id || `trip_${index}`;
+      const currentBid = session.current_bid || {};
+      const bidStatus = currentBid.status || 'PENDING';
+      const bidAmount = currentBid.amount || session.initial_fare || '25.00';
+
+      // Generate realistic data
+      const distance = (Math.random() * 20 + 2).toFixed(1);
+      const duration = Math.floor(Math.random() * 45 + 10);
+      const passengers = Math.floor(Math.random() * 4 + 1);
+
+      // Auto accept info
+      const autoAcceptEnabled = session.auto_accept_enabled || false;
+      const autoAcceptPrice = session.auto_accept_price || 0;
+
+      rideCard.innerHTML = `
+                    <div class="bid-status-badge status-${bidStatus.toLowerCase()}">${bidStatus}</div>
+
+                    <div class="ride-header">
+                        <div class="trip-info">
+                            <h3>🧑‍💼 ${session.user?.full_name || 'Passenger'}</h3>
+                            <div class="passenger-info">⭐ ${session.user?.rating || '4.5'}/5.0 • Trip ID: ${tripId}</div>
+                            <div class="trip-route">
+                                <div class="route-item">
+                                    <span>📍</span>
+                                    <span><strong>Pickup:</strong> ${session.pickup?.address || 'Times Square, NY'}</span>
+                                </div>
+                                <div class="route-item">
+                                    <span>🎯</span>
+                                    <span><strong>Drop:</strong> ${session.destination?.address || 'Central Park, NY'}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="fare-info">
+                            <div class="fare-range">Max: ${session.max_fare || '50.00'}</div>
+                            <div class="current-fare">${bidAmount}</div>
+                            ${autoAcceptEnabled ? `<div class="auto-accept-info">Auto-accept ≤ ${autoAcceptPrice}</div>` : ''}
+                        </div>
+                    </div>
+
+                    <div class="ride-stats">
+                        <div class="stat-item">
+                            <div class="stat-value">${distance}km</div>
+                            <div class="stat-label">Distance</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value">${duration}min</div>
+                            <div class="stat-label">Duration</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value">${passengers}</div>
+                            <div class="stat-label">Passengers</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value">${session.session_timeout_at ? new Date(session.session_timeout_at).toLocaleTimeString() : 'N/A'}</div>
+                            <div class="stat-label">Expires</div>
+                        </div>
+                    </div>
+
+                    <div class="bid-actions">
+                        <button class="btn btn-accept" onclick="submitBidAction('${currentBid.bid_id || 'new'}', 'ACCEPT', '${sessionId}')">
+                            ✅ Accept Ride
+                        </button>
+                        <button class="btn btn-reject" onclick="submitBidAction('${currentBid.bid_id || 'new'}', 'REJECT', '${sessionId}')">
+                            ❌ Pass
+                        </button>
+                        <button class="btn btn-counter" onclick="showCounterInput('${sessionId}')">
+                            💰 Place Bid
+                        </button>
+                    </div>
+
+                    <div class="counter-input" id="counter-${sessionId}">
+                        <label>Your Bid ($):</label>
+                        <input type="number" step="0.01" placeholder="${(parseFloat(bidAmount) - 2).toFixed(2)}" id="counter-amount-${sessionId}">
+                        <label>Message to Passenger:</label>
+                        <textarea placeholder="Hi! I can pick you up in 5 minutes..." id="counter-message-${sessionId}"></textarea>
+                        <button class="btn btn-submit" onclick="submitCounterBid('${currentBid.bid_id || 'new'}', '${sessionId}')">
+                            🚀 Submit Bid
+                        </button>
+                        <button class="btn btn-cancel" onclick="hideCounterInput('${sessionId}')">
+                            Cancel
+                        </button>
+                    </div>
+                `;
+
+      ridesList.appendChild(rideCard);
+    });
+
+    // Update active bids count
+    activeBidsCount = ridesSessions.length;
+    updateDriverStats();
+  }
+
+  function showCounterInput(sessionId) {
+    // Hide all other counter inputs
+    document.querySelectorAll('.counter-input').forEach(input => {
+      input.classList.remove('active');
+    });
+
+    // Show the selected counter input
+    document.getElementById(`counter-${sessionId}`).classList.add('active');
+  }
+
+  function hideCounterInput(sessionId) {
+    document.getElementById(`counter-${sessionId}`).classList.remove('active');
+
+    // Clear inputs
+    document.getElementById(`counter-amount-${sessionId}`).value = '';
+    document.getElementById(`counter-message-${sessionId}`).value = '';
+  }
+
+  async function submitBidAction(bidId, action, sessionId) {
+    // For new bids, we need to use a placeholder or handle differently
+    if (bidId === 'new') {
+      alert('⚠️ New bid creation not implemented in current API. Use existing bid IDs from active bids data.');
+      return;
+    }
+
+    const payload = {
+      action: action,
+      message: `Driver ${action.toLowerCase()} from mobile interface`
+    };
+
+    try {
+      const result = await makeRequest(`/${bidId}?participant_id=${currentDriver}`, {
+        method: 'PUT',
+        body: JSON.stringify(payload)
+      });
+
+      if (result.status === 200) {
+        alert(`✅ ${action === 'ACCEPT' ? 'Ride accepted' : 'Ride passed'} successfully!`);
+        // Reload rides to see updates
+        setTimeout(() => loadAvailableRides(), 1000);
+      }
+    } catch (error) {
+      console.error('Error submitting bid action:', error);
+      alert('❌ Failed to submit bid action');
+    }
+  }
+
+  async function submitCounterBid(bidId, sessionId) {
+    const amount = document.getElementById(`counter-amount-${sessionId}`).value;
+    const message = document.getElementById(`counter-message-${sessionId}`).value;
+
+    if (!amount || parseFloat(amount) <= 0) {
+      alert('Please enter a valid bid amount');
+      return;
+    }
+
+    // For new bids, we need to use a placeholder or handle differently
+    if (bidId === 'new') {
+      alert('⚠️ New bid creation not implemented in current API. Use existing bid IDs from active bids data.');
+      return;
+    }
+
+    const payload = {
+      action: 'COUNTER',
+      counter_amount: parseFloat(amount),
+      message: message || `Driver bid: ${amount}`
+    };
+
+    try {
+      const result = await makeRequest(`/${bidId}?participant_id=${currentDriver}`, {
+        method: 'PUT',
+        body: JSON.stringify(payload)
+      });
+
+      if (result.status === 200) {
+        alert(`✅ Bid submitted: ${amount}`);
+        hideCounterInput(sessionId);
+        // Reload rides to see updates
+        setTimeout(() => loadAvailableRides(), 1000);
+      }
+    } catch (error) {
+      console.error('Error submitting counter bid:', error);
+      alert('❌ Failed to submit bid');
+    }
+  }
+
+  function updateLastUpdated() {
+    document.getElementById('last-updated').textContent = new Date().toLocaleTimeString();
+  }
+
+  function updateDriverStats() {
+    document.getElementById('active-bids-count').textContent = activeBidsCount;
+
+    // Mock stats - in real app these would come from API
+    document.getElementById('today-earnings').textContent = `${(Math.random() * 200 + 50).toFixed(0)}`;
+    document.getElementById('acceptance-rate').textContent = `${(Math.random() * 30 + 70).toFixed(0)}%`;
+  }
+
+  // Logging Functions
+  function logAPI(method, endpoint, data, status) {
+    const logArea = document.getElementById('api-logs');
+    const logItem = document.createElement('div');
+    logItem.className = 'log-item';
+
+    const statusClass = status === 'SUCCESS' ? 'log-success' :
+      status === 'PENDING' ? 'log-pending' : 'log-error';
+
+    logItem.innerHTML = `
+                <div class="log-method">${method} ${endpoint}</div>
+                <div class="log-time">${new Date().toLocaleTimeString()} | ${currentDriver}</div>
+                <div class="log-status ${statusClass}">${status}</div>
+                <div class="log-details">${typeof data === 'string' ? data : JSON.stringify(data, null, 2)}</div>
+            `;
+
+    logArea.insertBefore(logItem, logArea.children[1] || logArea.firstChild);
+
+    // Keep only last 20 logs
+    while (logArea.children.length > 21) {
+      logArea.removeChild(logArea.lastChild);
+    }
+  }
+
+  function clearLogs() {
+    const logArea = document.getElementById('api-logs');
+    logArea.innerHTML = '<div class="log-item"><div class="log-time">Logs cleared...</div></div>';
+  }
+
+  // Auto-refresh available rides every 20 seconds
+  setInterval(() => {
+    if (availableRides.length > 0) {
+      loadAvailableRides();
+    }
+  }, 20000);
+
+  // Keyboard shortcuts
+  document.addEventListener('keydown', function(e) {
+    if (e.ctrlKey && e.key === 'Enter') {
+      e.preventDefault();
+      loadAvailableRides();
+    }
+  });
+</script>
+</body>
+</html>8f0;

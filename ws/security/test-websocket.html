@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>WebSocket Test</title>
+  <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
+</head>
+<body>
+<h1>WebSocket Security Test</h1>
+<button onclick="connectWithToken()">✅ Connect WITH Token</button>
+<button onclick="connectWithoutToken()">❌ Connect WITHOUT Token</button>
+<button onclick="disconnect()">Disconnect</button>
+<div id="status" style="margin-top: 20px; padding: 10px; border: 1px solid #ccc;"></div>
+
+<script>
+  let stompClient = null;
+
+  // PASTE YOUR USER TOKEN HERE:
+  const token = 'eyJhbGciOiJIUzUxMiJ9.eyJqdGkiOiJjMjk0NjNmMy0xOWIyLTQ1MjktYjk2ZS1mOTkxNjJjOTJkMzgiLCJzdWIiOiJ1c2VyMTIzIiwiaWF0IjoxNzY0OTU4MzM5LCJleHAiOjE3NjQ5NjE5MzksInJvbGVzIjpbIlJPTEVfVVNFUiJdLCJ1c2VyVHlwZSI6IlVTRVIifQ.QmF6OM7fUnpGhYwP3BJWFuETgpNRdCUwvebM4vrfoYQFSBkKCD0xAgkxEN3kLh_pXfmi1P0pDXEmfzgL84ifUQ';
+
+  function connectWithToken() {
+    const socket = new WebSocket('ws://localhost:8094/ws');
+    stompClient = Stomp.over(socket);
+
+    stompClient.connect(
+      { 'Authorization': 'Bearer ' + token },
+      function(frame) {
+        document.getElementById('status').innerHTML = '✅ <strong>SUCCESS!</strong> Connected with token<br>' + frame;
+        console.log('Connected:', frame);
+      },
+      function(error) {
+        document.getElementById('status').innerHTML = '❌ <strong>FAILED:</strong> ' + error;
+        console.error('Error:', error);
+      }
+    );
+  }
+
+  function connectWithoutToken() {
+    const socket = new WebSocket('ws://localhost:8094/ws');
+    stompClient = Stomp.over(socket);
+
+    stompClient.connect(
+      {}, // No token
+      function(frame) {
+        document.getElementById('status').innerHTML = '❌ <strong>BAD:</strong> Should not have connected!';
+      },
+      function(error) {
+        document.getElementById('status').innerHTML = '✅ <strong>CORRECT!</strong> Rejected without token<br>' + error;
+        console.log('Correctly rejected:', error);
+      }
+    );
+  }
+
+  function disconnect() {
+    if (stompClient !== null) {
+      stompClient.disconnect();
+    }
+    document.getElementById('status').innerHTML = 'Disconnected';
+  }
+</script>
+</body>
+</html>

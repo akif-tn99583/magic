@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>User - My Bidding Sessions</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #f5f7fa;
+      color: #2d3748;
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    .header {
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .user-info {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+    }
+
+    .user-avatar {
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      background: #4299e1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-weight: bold;
+      font-size: 18px;
+    }
+
+    .user-details h3 {
+      margin: 0;
+      font-size: 18px;
+    }
+
+    .user-details p {
+      margin: 0;
+      color: #666;
+      font-size: 14px;
+    }
+
+    .user-selector {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .user-selector select {
+      padding: 8px 12px;
+      border: 2px solid #e2e8f0;
+      border-radius: 6px;
+      background: white;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 400px;
+      gap: 20px;
+    }
+
+    .main-content {
+      background: white;
+      border-radius: 12px;
+      padding: 30px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      min-height: 600px;
+    }
+
+    .sidebar {
+      background: white;
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      height: fit-content;
+    }
+
+    .main-content h1 {
+      margin-bottom: 30px;
+      color: #2d3748;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .session-input {
+      display: flex;
+      gap: 15px;
+      margin-bottom: 30px;
+      padding: 20px;
+      background: #f8f9fa;
+      border-radius: 10px;
+      border: 1px solid #e9ecef;
+      align-items: end;
+    }
+
+    .form-group {
+      flex: 1;
+    }
+
+    .form-group label {
+      display: block;
+      margin-bottom: 5px;
+      font-weight: 500;
+      color: #2d3748;
+    }
+
+    .form-group input {
+      width: 100%;
+      padding: 12px;
+      border: 2px solid #e2e8f0;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+
+    .drivers-list {
+      display: grid;
+      gap: 20px;
+    }
+
+    .driver-card {
+      background: #f8f9fa;
+      border: 1px solid #e9ecef;
+      border-radius: 10px;
+      padding: 25px;
+      transition: all 0.3s;
+      position: relative;
+    }
+
+    .driver-card:hover {
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      transform: translateY(-2px);
+    }
+
+    .driver-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: start;
+      margin-bottom: 20px;
+    }
+
+    .driver-info h3 {
+      margin: 0 0 5px 0;
+      color: #2d3748;
+      font-size: 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .driver-details {
+      color: #666;
+      font-size: 14px;
+      margin-bottom: 10px;
+    }
+
+    .trip-route {
+      color: #666;
+      font-size: 14px;
+      margin-bottom: 15px;
+      padding: 10px;
+      background: white;
+      border-radius: 6px;
+      border: 1px solid #e2e8f0;
+    }
+
+    .fare-info {
+      text-align: right;
+    }
+
+    .current-fare {
+      font-size: 28px;
+      font-weight: bold;
+      color: #38a169;
+      margin: 0;
+    }
+
+    .fare-range {
+      font-size: 12px;
+      color: #666;
+    }
+
+    .bid-status-badge {
+      position: absolute;
+      top: 15px;
+      right: 15px;
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: bold;
+      text-transform: uppercase;
+    }
+
+    .status-pending { background: #fff3cd; color: #856404; }
+    .status-accepted { background: #d4edda; color: #155724; }
+    .status-rejected { background: #f8d7da; color: #721c24; }
+    .status-countered { background: #cce5ff; color: #004085; }
+
+    .driver-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 15px;
+      margin-bottom: 20px;
+      padding: 15px;
+      background: white;
+      border-radius: 8px;
+      border: 1px solid #e2e8f0;
+    }
+
+    .stat-item {
+      text-align: center;
+      font-size: 14px;
+    }
+
+    .stat-value {
+      font-weight: bold;
+      color: #2d3748;
+      margin-bottom: 2px;
+    }
+
+    .stat-label {
+      color: #666;
+      font-size: 12px;
+    }
+
+    .bid-actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .counter-input {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      margin-top: 10px;
+      padding: 10px;
+      background: white;
+      border-radius: 6px;
+      border: 1px solid #e2e8f0;
+    }
+
+    .counter-input.active {
+      display: flex;
+    }
+
+    .counter-input input {
+      width: 100px;
+      padding: 8px;
+      border: 2px solid #e2e8f0;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+
+    .counter-input textarea {
+      width: 200px;
+      padding: 8px;
+      border: 2px solid #e2e8f0;
+      border-radius: 6px;
+      font-size: 14px;
+      resize: vertical;
+      min-height: 40px;
+    }
+
+    .btn {
+      padding: 10px 16px;
+      border: none;
+      border-radius: 6px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.3s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-size: 14px;
+    }
+
+    .btn-load { background: #4299e1; color: white; }
+    .btn-accept { background: #48bb78; color: white; }
+    .btn-reject { background: #e53e3e; color: white; }
+    .btn-counter { background: #805ad5; color: white; }
+    .btn-submit { background: #ed8936; color: white; }
+    .btn-cancel { background: #666; color: white; }
+
+    .btn:hover {
+      opacity: 0.9;
+      transform: translateY(-1px);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .sidebar h3 {
+      margin-bottom: 15px;
+      color: #2d3748;
+    }
+
+    .log-area {
+      max-height: 500px;
+      overflow-y: auto;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      background: #f8f9fa;
+    }
+
+    .log-item {
+      padding: 12px;
+      border-bottom: 1px solid #e9ecef;
+      font-size: 13px;
+    }
+
+    .log-item:last-child {
+      border-bottom: none;
+    }
+
+    .log-method {
+      font-weight: bold;
+      color: #2d3748;
+    }
+
+    .log-time {
+      color: #666;
+      font-size: 11px;
+    }
+
+    .log-status {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-size: 11px;
+      font-weight: bold;
+    }
+
+    .log-success { background: #c6f6d5; color: #22543d; }
+    .log-error { background: #fed7d7; color: #742a2a; }
+    .log-pending { background: #fef5e7; color: #744210; }
+
+    .log-details {
+      margin-top: 8px;
+      padding: 8px;
+      background: white;
+      border-radius: 4px;
+      font-family: 'Courier New', monospace;
+      font-size: 11px;
+      max-height: 100px;
+      overflow-y: auto;
+    }
+
+    .clear-logs-btn {
+      width: 100%;
+      padding: 8px;
+      background: #666;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      margin-bottom: 10px;
+      font-size: 12px;
+    }
+
+    .empty-state {
+      text-align: center;
+      color: #666;
+      padding: 60px 20px;
+      background: #f8f9fa;
+      border-radius: 10px;
+      border: 1px solid #e9ecef;
+    }
+
+    .empty-state h3 {
+      margin-bottom: 10px;
+      color: #666;
+    }
+
+    .session-info {
+      background: linear-gradient(135deg, #4299e1 0%, #667eea 100%);
+      color: white;
+      padding: 20px;
+      border-radius: 10px;
+      margin-bottom: 30px;
+    }
+
+    .session-info h3 {
+      margin-bottom: 15px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .session-details-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 15px;
+    }
+
+    .session-detail {
+      background: rgba(255, 255, 255, 0.1);
+      padding: 15px;
+      border-radius: 8px;
+    }
+
+    .session-detail-label {
+      font-size: 12px;
+      opacity: 0.8;
+      margin-bottom: 5px;
+    }
+
+    .session-detail-value {
+      font-weight: bold;
+      font-size: 16px;
+    }
+
+    @media (max-width: 768px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+
+      .session-input {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .driver-stats {
+        grid-template-columns: 1fr;
+      }
+
+      .session-details-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div class="user-info">
+      <div class="user-avatar" id="user-avatar">U</div>
+      <div class="user-details">
+        <h3 id="user-name">John Passenger</h3>
+        <p>Looking for rides</p>
+      </div>
+    </div>
+    <div class="user-selector">
+      <label>Login as:</label>
+      <select id="user-select" onchange="switchUser()">
+        <option value="user_001">user_001 (John Passenger)</option>
+        <option value="user_002">user_002 (Jane Smith)</option>
+        <option value="user_003">user_003 (Bob Wilson)</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- Main Content Area -->
+    <div class="main-content">
+      <h1>👤 My Bidding Sessions</h1>
+
+      <!-- Session Input -->
+      <div class="session-input">
+        <div class="form-group">
+          <label>Enter Session ID</label>
+          <input type="text" id="session-id-input" placeholder="Get session ID from admin (e.g., sess_1234567890)">
+        </div>
+        <button class="btn btn-load" onclick="loadSession()">
+          📥 Load My Session
+        </button>
+      </div>
+
+      <!-- Session Info (hidden initially) -->
+      <div id="session-info" class="session-info" style="display: none;">
+        <h3>📋 Session Details</h3>
+        <div class="session-details-grid">
+          <div class="session-detail">
+            <div class="session-detail-label">Session ID</div>
+            <div class="session-detail-value" id="session-id-display">-</div>
+          </div>
+          <div class="session-detail">
+            <div class="session-detail-label">Status</div>
+            <div class="session-detail-value" id="session-status-display">-</div>
+          </div>
+          <div class="session-detail">
+            <div class="session-detail-label">Timeout</div>
+            <div class="session-detail-value" id="session-timeout-display">-</div>
+          </div>
+          <div class="session-detail">
+            <div class="session-detail-label">Auto Accept</div>
+            <div class="session-detail-value" id="session-auto-accept-display">-</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Drivers List -->
+      <div id="drivers-container">
+        <div id="drivers-list" class="drivers-list">
+          <div class="empty-state">
+            <h3>🚗 No Session Loaded</h3>
+            <p>Enter a session ID above to see available drivers and start bidding.</p>
+            <p style="margin-top: 15px; font-size: 14px; color: #999;">
+              💡 Get session ID from the admin dashboard or app notification
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sidebar - API Logs -->
+    <div class="sidebar">
+      <h3>📡 API Activity Log</h3>
+      <button class="clear-logs-btn" onclick="clearLogs()">Clear Logs</button>
+      <div id="api-logs" class="log-area">
+        <div class="log-item">
+          <div class="log-time">User interface ready...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Global state
+  let currentUser = 'user_001';
+  let currentSessionId = '';
+  let currentSessionData = null;
+  let activeBids = [];
+
+  const API_BASE = 'http://10.70.33.241:8088/api/v1/bidding';
+
+  const USER_DATA = {
+    'user_001': { name: 'John Passenger', avatar: 'J' },
+    'user_002': { name: 'Jane Smith', avatar: 'J' },
+    'user_003': { name: 'Bob Wilson', avatar: 'B' }
+  };
+
+  // Initialize
+  document.addEventListener('DOMContentLoaded', function() {
+    switchUser();
+  });
+
+  function switchUser() {
+    currentUser = document.getElementById('user-select').value;
+    const userData = USER_DATA[currentUser];
+
+    document.getElementById('user-avatar').textContent = userData.avatar;
+    document.getElementById('user-name').textContent = userData.name;
+
+    // Clear current session data
+    currentSessionData = null;
+    document.getElementById('session-info').style.display = 'none';
+    document.getElementById('drivers-list').innerHTML = `
+                <div class="empty-state">
+                    <h3>🚗 No Session Loaded</h3>
+                    <p>Enter a session ID above to see available drivers and start bidding.</p>
+                    <p style="margin-top: 15px; font-size: 14px; color: #999;">
+                        💡 Get session ID from the admin dashboard or app notification
+                    </p>
+                </div>
+            `;
+
+    logAPI('SWITCH', `Switched to ${userData.name}`, {}, 'SUCCESS');
+  }
+
+  // API Functions
+  async function makeRequest(endpoint, options = {}) {
+    const url = `${API_BASE}${endpoint}`;
+    const method = options.method || 'GET';
+
+    logAPI(method, endpoint, 'Loading...', 'PENDING');
+
+    try {
+      const response = await fetch(url, {
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer token-${currentUser}`,
+          ...options.headers
+        },
+        ...options
+      });
+
+      const data = await response.json();
+      logAPI(method, endpoint, data, response.status === 200 ? 'SUCCESS' : 'ERROR');
+
+      return { data, status: response.status };
+    } catch (error) {
+      logAPI(method, endpoint, { error: error.message }, 'ERROR');
+      throw error;
+    }
+  }
+
+  async function loadSession() {
+    const sessionId = document.getElementById('session-id-input').value.trim();
+    if (!sessionId) {
+      alert('Please enter a session ID');
+      return;
+    }
+
+    try {
+      const result = await makeRequest(`/sessions/${sessionId}?participant_id=${currentUser}`);
+
+      if (result.data && result.data.data) {
+        currentSessionId = sessionId;
+        currentSessionData = result.data.data;
+        displaySessionInfo(currentSessionData);
+        displayDrivers(currentSessionData);
+      } else {
+        alert('❌ Session not found or no access');
+      }
+    } catch (error) {
+      console.error('Error loading session:', error);
+      alert('❌ Failed to load session');
+    }
+  }
+
+  function displaySessionInfo(sessionData) {
+    document.getElementById('session-info').style.display = 'block';
+    document.getElementById('session-id-display').textContent = sessionData.session_id || currentSessionId;
+    document.getElementById('session-status-display').textContent = sessionData.status || 'Active';
+
+    const timeoutTime = sessionData.session_timeout_at ?
+      new Date(sessionData.session_timeout_at).toLocaleTimeString() : 'Not set';
+    document.getElementById('session-timeout-display').textContent = timeoutTime;
+
+    const autoAccept = sessionData.auto_accept_enabled ?
+      `${sessionData.auto_accept_price || 'N/A'}` : 'Disabled';
+    document.getElementById('session-auto-accept-display').textContent = autoAccept;
+  }
+
+  function displayDrivers(sessionData) {
+    const driversList = document.getElementById('drivers-list');
+    driversList.innerHTML = '';
+
+    if (!sessionData.drivers || sessionData.drivers.length === 0) {
+      driversList.innerHTML = `
+                    <div class="empty-state">
+                        <h3>😔 No Drivers Available</h3>
+                        <p>No drivers are currently available for this session.</p>
+                    </div>
+                `;
+      return;
+    }
+
+    sessionData.drivers.forEach((driver) => {
+      // Find corresponding bid from session data
+      const correspondingBid = sessionData.bids ?
+        sessionData.bids.find(bid =>
+          bid.to_participant_id === driver.participant_id ||
+          bid.from_participant_id === driver.participant_id
+        ) : null;
+
+      const driverCard = document.createElement('div');
+      driverCard.className = 'driver-card';
+      driverCard.id = `driver-${driver.participant_id}`;
+
+      const bidStatus = correspondingBid?.status || 'PENDING';
+      const bidAmount = correspondingBid?.amount || sessionData.initial_fare || '0.00';
+      const distance = (Math.random() * 15 + 1).toFixed(1);
+      const eta = Math.floor(Math.random() * 20 + 5);
+
+      driverCard.innerHTML = `
+                    <div class="bid-status-badge status-${bidStatus.toLowerCase()}">${bidStatus}</div>
+
+                    <div class="driver-header">
+                        <div class="driver-info">
+                            <h3>🚗 ${driver.full_name}</h3>
+                            <div class="driver-details">⭐ ${driver.rating}/5.0 • 📱 ${driver.mobile_number}</div>
+                            <div class="trip-route">
+                                📍 ${sessionData.pickup?.address || 'Pickup Location'}
+                                <br>🎯 ${sessionData.destination?.address || 'Destination'}
+                            </div>
+                        </div>
+                        <div class="fare-info">
+                            <div class="current-fare">${bidAmount}</div>
+                            <div class="fare-range">Max: ${sessionData.fare?.max_fare || sessionData.max_fare || '0.00'}</div>
+                        </div>
+                    </div>
+
+                    <div class="driver-stats">
+                        <div class="stat-item">
+                            <div class="stat-value">${distance}km</div>
+                            <div class="stat-label">Distance</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value">${eta}min</div>
+                            <div class="stat-label">ETA</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value">${correspondingBid?.created_at ? new Date(correspondingBid.created_at).toLocaleTimeString() : 'N/A'}</div>
+                            <div class="stat-label">Last Update</div>
+                        </div>
+                    </div>
+
+                    <div class="bid-actions">
+                        <button class="btn btn-accept" onclick="submitBidAction('${correspondingBid?.bid_id || 'new'}', 'ACCEPT', '${driver.participant_id}')">
+                            ✅ Accept
+                        </button>
+                        <button class="btn btn-reject" onclick="submitBidAction('${correspondingBid?.bid_id || 'new'}', 'REJECT', '${driver.participant_id}')">
+                            ❌ Reject
+                        </button>
+                        <button class="btn btn-counter" onclick="showCounterInput('${driver.participant_id}')">
+                            💰 Counter Bid
+                        </button>
+                    </div>
+
+                    <div class="counter-input" id="counter-${driver.participant_id}">
+                        <label>Amount ($):</label>
+                        <input type="number" step="0.01" placeholder="25.00" id="counter-amount-${driver.participant_id}">
+                        <label>Message:</label>
+                        <textarea placeholder="Optional message..." id="counter-message-${driver.participant_id}"></textarea>
+                        <button class="btn btn-submit" onclick="submitCounterBid('${correspondingBid?.bid_id || 'new'}', '${driver.participant_id}')">
+                            🚀 Submit
+                        </button>
+                        <button class="btn btn-cancel" onclick="hideCounterInput('${driver.participant_id}')">
+                            Cancel
+                        </button>
+                    </div>
+                `;
+
+      driversList.appendChild(driverCard);
+    });
+  }
+
+  function showCounterInput(driverId) {
+    // Hide all other counter inputs
+    document.querySelectorAll('.counter-input').forEach(input => {
+      input.classList.remove('active');
+    });
+
+    // Show the selected counter input
+    document.getElementById(`counter-${driverId}`).classList.add('active');
+  }
+
+  function hideCounterInput(driverId) {
+    document.getElementById(`counter-${driverId}`).classList.remove('active');
+
+    // Clear inputs
+    document.getElementById(`counter-amount-${driverId}`).value = '';
+    document.getElementById(`counter-message-${driverId}`).value = '';
+  }
+
+  async function submitBidAction(bidId, action, driverId = null) {
+    if (!currentSessionId) {
+      alert('No session loaded');
+      return;
+    }
+
+    // For new bids, we need to use a placeholder or handle differently
+    if (bidId === 'new') {
+      alert('⚠️ New bid creation not implemented in current API. Use existing bid IDs from session data.');
+      return;
+    }
+
+    const payload = {
+      action: action,
+      message: `User ${action.toLowerCase()} from web interface`
+    };
+
+    try {
+      const result = await makeRequest(`/${bidId}?participant_id=${currentUser}`, {
+        method: 'PUT',
+        body: JSON.stringify(payload)
+      });
+
+      if (result.status === 200) {
+        alert(`✅ Bid ${action.toLowerCase()}ed successfully!`);
+        // Reload session to see updates
+        setTimeout(() => loadSession(), 1000);
+      }
+    } catch (error) {
+      console.error('Error submitting bid action:', error);
+      alert('❌ Failed to submit bid action');
+    }
+  }
+
+  async function submitCounterBid(bidId, driverId) {
+    const amount = document.getElementById(`counter-amount-${driverId}`).value;
+    const message = document.getElementById(`counter-message-${driverId}`).value;
+
+    if (!amount || parseFloat(amount) <= 0) {
+      alert('Please enter a valid counter amount');
+      return;
+    }
+
+    // For new bids, we need to use a placeholder or handle differently
+    if (bidId === 'new') {
+      alert('⚠️ New bid creation not implemented in current API. Use existing bid IDs from session data.');
+      return;
+    }
+
+    const payload = {
+      action: 'COUNTER',
+      counter_amount: parseFloat(amount),
+      message: message || `Counter offer: ${amount}`
+    };
+
+    try {
+      const result = await makeRequest(`/${bidId}?participant_id=${currentUser}`, {
+        method: 'PUT',
+        body: JSON.stringify(payload)
+      });
+
+      if (result.status === 200) {
+        alert(`✅ Counter bid submitted: ${amount}`);
+        hideCounterInput(driverId);
+        // Reload session to see updates
+        setTimeout(() => loadSession(), 1000);
+      }
+    } catch (error) {
+      console.error('Error submitting counter bid:', error);
+      alert('❌ Failed to submit counter bid');
+    }
+  }
+
+  // Logging Functions
+  function logAPI(method, endpoint, data, status) {
+    const logArea = document.getElementById('api-logs');
+    const logItem = document.createElement('div');
+    logItem.className = 'log-item';
+
+    const statusClass = status === 'SUCCESS' ? 'log-success' :
+      status === 'PENDING' ? 'log-pending' : 'log-error';
+
+    logItem.innerHTML = `
+                <div class="log-method">${method} ${endpoint}</div>
+                <div class="log-time">${new Date().toLocaleTimeString()} | ${currentUser}</div>
+                <div class="log-status ${statusClass}">${status}</div>
+                <div class="log-details">${typeof data === 'string' ? data : JSON.stringify(data, null, 2)}</div>
+            `;
+
+    logArea.insertBefore(logItem, logArea.children[1] || logArea.firstChild);
+
+    // Keep only last 20 logs
+    while (logArea.children.length > 21) {
+      logArea.removeChild(logArea.lastChild);
+    }
+  }
+
+  function clearLogs() {
+    const logArea = document.getElementById('api-logs');
+    logArea.innerHTML = '<div class="log-item"><div class="log-time">Logs cleared...</div></div>';
+  }
+
+  // Auto-refresh session every 15 seconds if loaded
+  setInterval(() => {
+    if (currentSessionId && currentSessionData) {
+      loadSession();
+    }
+  }, 15000);
+
+  // Keyboard shortcuts
+  document.addEventListener('keydown', function(e) {
+    if (e.ctrlKey && e.key === 'Enter') {
+      e.preventDefault();
+      loadSession();
+    }
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bidding WebSocket Test</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px;
+      background-color: #f5f5f5;
+    }
+    .container {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-bottom: 20px;
+    }
+    .panel {
+      background: white;
+      border-radius: 8px;
+      padding: 20px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    .panel h2 {
+      margin-top: 0;
+      color: #333;
+      border-bottom: 2px solid #007bff;
+      padding-bottom: 10px;
+    }
+    .form-group {
+      margin-bottom: 15px;
+    }
+    label {
+      display: block;
+      margin-bottom: 5px;
+      font-weight: bold;
+      color: #555;
+    }
+    input, select, textarea {
+      width: 100%;
+      padding: 8px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-size: 14px;
+    }
+    button {
+      background-color: #007bff;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 14px;
+      margin-right: 10px;
+      margin-bottom: 10px;
+    }
+    button:hover {
+      background-color: #0056b3;
+    }
+    button:disabled {
+      background-color: #ccc;
+      cursor: not-allowed;
+    }
+    .status {
+      padding: 10px;
+      border-radius: 4px;
+      margin-bottom: 15px;
+      font-weight: bold;
+    }
+    .status.connected {
+      background-color: #d4edda;
+      color: #155724;
+      border: 1px solid #c3e6cb;
+    }
+    .status.disconnected {
+      background-color: #f8d7da;
+      color: #721c24;
+      border: 1px solid #f5c6cb;
+    }
+    .logs {
+      background: #f8f9fa;
+      border: 1px solid #dee2e6;
+      border-radius: 4px;
+      padding: 15px;
+      max-height: 400px;
+      overflow-y: auto;
+      font-family: monospace;
+      font-size: 12px;
+    }
+    .log-entry {
+      margin-bottom: 5px;
+      padding: 2px 0;
+    }
+    .log-send { color: #007bff; }
+    .log-receive { color: #28a745; }
+    .log-error { color: #dc3545; }
+    .log-info { color: #6c757d; }
+    .action-buttons {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+  </style>
+</head>
+<body>
+<h1>🚗 Ridesharing Bidding WebSocket Test</h1>
+
+<div class="container">
+  <!-- Connection Panel -->
+  <div class="panel">
+    <h2>Connection</h2>
+    <div id="connection-status" class="status disconnected">
+      ❌ Disconnected
+    </div>
+
+    <div class="form-group">
+      <label>WebSocket URL:</label>
+      <input type="text" id="websocket-url" value="ws://localhost:8092/ws" />
+    </div>
+
+    <div class="form-group">
+      <label>Participant ID:</label>
+      <input type="text" id="participant-id" value="driver123" placeholder="e.g., driver123, user456" />
+    </div>
+
+    <button id="connect-btn" onclick="connect()">Connect</button>
+    <button id="disconnect-btn" onclick="disconnect()" disabled>Disconnect</button>
+  </div>
+
+  <!-- Bid Actions Panel -->
+  <div class="panel">
+    <h2>Send Bid Action</h2>
+
+    <div class="form-group">
+      <label>Bid ID:</label>
+      <input type="text" id="bid-id" value="bid123" placeholder="e.g., bid123" />
+    </div>
+
+    <div class="form-group">
+      <label>Action:</label>
+      <select id="bid-action">
+        <option value="ACCEPT">ACCEPT</option>
+        <option value="REJECT">REJECT</option>
+        <option value="COUNTER">COUNTER</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label>Counter Amount (for COUNTER action):</label>
+      <input type="number" id="counter-amount" value="150.50" step="0.01" />
+    </div>
+
+    <div class="form-group">
+      <label>Message:</label>
+      <textarea id="bid-message" rows="3" placeholder="Optional message..."></textarea>
+    </div>
+
+    <div class="action-buttons">
+      <button onclick="sendBidAction()" id="send-bid-btn" disabled>Send Bid Action</button>
+      <button onclick="sendAccept()">Quick Accept</button>
+      <button onclick="sendReject()">Quick Reject</button>
+      <button onclick="sendCounter()">Quick Counter</button>
+    </div>
+  </div>
+</div>
+
+<!-- Subscriptions Panel -->
+<div class="panel">
+  <h2>Active Subscriptions</h2>
+  <div class="form-group">
+    <label>Subscribe to notifications:</label>
+    <button onclick="subscribeToNotifications()" id="subscribe-btn" disabled>Subscribe to My Notifications</button>
+    <button onclick="subscribeToSession()" id="subscribe-session-btn" disabled>Subscribe to Session Updates</button>
+  </div>
+
+  <div class="form-group">
+    <label>Session ID (for session updates):</label>
+    <input type="text" id="session-id" value="session123" />
+  </div>
+</div>
+
+<!-- Logs Panel -->
+<div class="panel">
+  <h2>Activity Logs</h2>
+  <button onclick="clearLogs()">Clear Logs</button>
+  <div id="logs" class="logs"></div>
+</div>
+
+<!-- Include only STOMP library (no SockJS needed) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/stomp.js/2.3.3/stomp.min.js"></script>
+
+<script>
+  let stompClient = null;
+  let connected = false;
+
+  function updateConnectionStatus(isConnected) {
+    const statusDiv = document.getElementById('connection-status');
+    const connectBtn = document.getElementById('connect-btn');
+    const disconnectBtn = document.getElementById('disconnect-btn');
+    const sendBidBtn = document.getElementById('send-bid-btn');
+    const subscribeBtn = document.getElementById('subscribe-btn');
+    const subscribeSessionBtn = document.getElementById('subscribe-session-btn');
+
+    connected = isConnected;
+
+    if (isConnected) {
+      statusDiv.className = 'status connected';
+      statusDiv.innerHTML = '✅ Connected';
+      connectBtn.disabled = true;
+      disconnectBtn.disabled = false;
+      sendBidBtn.disabled = false;
+      subscribeBtn.disabled = false;
+      subscribeSessionBtn.disabled = false;
+    } else {
+      statusDiv.className = 'status disconnected';
+      statusDiv.innerHTML = '❌ Disconnected';
+      connectBtn.disabled = false;
+      disconnectBtn.disabled = true;
+      sendBidBtn.disabled = true;
+      subscribeBtn.disabled = true;
+      subscribeSessionBtn.disabled = true;
+    }
+  }
+
+  function connect() {
+    const wsUrl = document.getElementById('websocket-url').value;
+    const participantId = document.getElementById('participant-id').value;
+
+    if (!participantId.trim()) {
+      alert('Please enter a Participant ID');
+      return;
+    }
+
+    addLog('info', `Connecting to ${wsUrl} as ${participantId}...`);
+
+    // Use native WebSocket instead of SockJS
+    const socket = new WebSocket(wsUrl);
+    stompClient = Stomp.over(socket);
+
+    // Disable debug output (optional)
+    stompClient.debug = null;
+
+    stompClient.connect({}, function(frame) {
+      updateConnectionStatus(true);
+      addLog('info', `Connected: ${frame}`);
+
+      // Auto-subscribe to personal notifications
+      subscribeToNotifications();
+
+    }, function(error) {
+      updateConnectionStatus(false);
+      addLog('error', `Connection error: ${error}`);
+    });
+  }
+
+  function disconnect() {
+    if (stompClient !== null) {
+      stompClient.disconnect();
+      updateConnectionStatus(false);
+      addLog('info', 'Disconnected');
+    }
+  }
+
+  function subscribeToNotifications() {
+    if (!connected) return;
+
+    const participantId = document.getElementById('participant-id').value;
+
+    // Subscribe to bid notifications
+    stompClient.subscribe(`/user/${participantId}/queue/bid`, function(message) {
+      addLog('receive', `Bid Notification: ${message.body}`);
+    });
+
+    // Subscribe to session notifications
+    stompClient.subscribe(`/user/${participantId}/queue/session`, function(message) {
+      addLog('receive', `Session Notification: ${message.body}`);
+    });
+
+    // Subscribe to error notifications
+    stompClient.subscribe(`/user/${participantId}/queue/error`, function(message) {
+      addLog('receive', `Error Notification: ${message.body}`);
+    });
+
+    addLog('info', `Subscribed to notifications for ${participantId}`);
+  }
+
+  function subscribeToSession() {
+    if (!connected) return;
+
+    const sessionId = document.getElementById('session-id').value;
+    if (!sessionId.trim()) {
+      alert('Please enter a Session ID');
+      return;
+    }
+
+    stompClient.subscribe(`/topic/session/${sessionId}/updates`, function(message) {
+      addLog('receive', `Session Update: ${message.body}`);
+    });
+
+    addLog('info', `Subscribed to session updates for ${sessionId}`);
+  }
+
+  function sendBidAction() {
+    if (!connected) {
+      alert('Please connect first');
+      return;
+    }
+
+    const bidId = document.getElementById('bid-id').value;
+    const participantId = document.getElementById('participant-id').value;
+    const action = document.getElementById('bid-action').value;
+    const counterAmount = document.getElementById('counter-amount').value;
+    const message = document.getElementById('bid-message').value;
+
+    if (!bidId.trim()) {
+      alert('Please enter a Bid ID');
+      return;
+    }
+
+    const payload = {
+      action: action,
+      message: message || null
+    };
+
+    if (action === 'COUNTER' && counterAmount) {
+      payload.counter_amount = parseFloat(counterAmount);
+    }
+
+    const destination = `/app/bid/${bidId}/action/${participantId}`;
+
+    addLog('send', `Sending to ${destination}: ${JSON.stringify(payload)}`);
+
+    stompClient.send(destination, {}, JSON.stringify(payload));
+  }
+
+  function sendAccept() {
+    document.getElementById('bid-action').value = 'ACCEPT';
+    document.getElementById('bid-message').value = 'I accept this bid!';
+    sendBidAction();
+  }
+
+  function sendReject() {
+    document.getElementById('bid-action').value = 'REJECT';
+    document.getElementById('bid-message').value = 'Sorry, cannot accept this bid.';
+    sendBidAction();
+  }
+
+  function sendCounter() {
+    document.getElementById('bid-action').value = 'COUNTER';
+    document.getElementById('bid-message').value = 'How about this amount?';
+    sendBidAction();
+  }
+
+  function addLog(type, message) {
+    const logs = document.getElementById('logs');
+    const timestamp = new Date().toLocaleTimeString();
+    const logEntry = document.createElement('div');
+    logEntry.className = `log-entry log-${type}`;
+
+    let prefix = '';
+    switch(type) {
+      case 'send': prefix = '📤 SEND'; break;
+      case 'receive': prefix = '📥 RECEIVE'; break;
+      case 'error': prefix = '❌ ERROR'; break;
+      case 'info': prefix = 'ℹ️ INFO'; break;
+    }
+
+    logEntry.innerHTML = `<strong>[${timestamp}] ${prefix}:</strong> ${message}`;
+    logs.appendChild(logEntry);
+    logs.scrollTop = logs.scrollHeight;
+  }
+
+  function clearLogs() {
+    document.getElementById('logs').innerHTML = '';
+  }
+
+  // Auto-connect on page load for testing
+  window.onload = function() {
+    addLog('info', 'Page loaded. Ready to test WebSocket connection.');
+  };
+</script>
+</body>
+</html>

@@ -1,0 +1,1203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bidding Service API Tester</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #f5f7fa;
+      color: #2d3748;
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    /* Login Screen */
+    .login-screen {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    }
+
+    .login-card {
+      background: white;
+      padding: 40px;
+      border-radius: 12px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+      width: 100%;
+      max-width: 400px;
+    }
+
+    .login-card h1 {
+      text-align: center;
+      margin-bottom: 30px;
+      color: #2d3748;
+    }
+
+    .role-selector {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .role-btn {
+      flex: 1;
+      padding: 12px;
+      border: 2px solid #e2e8f0;
+      background: white;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.3s;
+      text-align: center;
+      font-weight: 500;
+    }
+
+    .role-btn.active {
+      border-color: #4299e1;
+      background: #ebf8ff;
+      color: #2b6cb0;
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    .form-group label {
+      display: block;
+      margin-bottom: 5px;
+      font-weight: 500;
+    }
+
+    .form-group input, .form-group select {
+      width: 100%;
+      padding: 12px;
+      border: 2px solid #e2e8f0;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 12px;
+      background: #4299e1;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.3s;
+    }
+
+    .btn-primary:hover {
+      background: #3182ce;
+    }
+
+    /* Main Interface */
+    .main-interface {
+      display: none;
+    }
+
+    .header {
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      display: flex;
+      justify-content: between;
+      align-items: center;
+    }
+
+    .user-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .user-avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: #4299e1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-weight: bold;
+    }
+
+    .logout-btn {
+      padding: 8px 16px;
+      background: #e53e3e;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .tab {
+      padding: 12px 20px;
+      background: white;
+      border: 2px solid #e2e8f0;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 500;
+      transition: all 0.3s;
+    }
+
+    .tab.active {
+      border-color: #4299e1;
+      background: #ebf8ff;
+      color: #2b6cb0;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    .card {
+      background: white;
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+
+    .card h2 {
+      margin-bottom: 20px;
+      color: #2d3748;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 15px;
+      margin-bottom: 15px;
+    }
+
+    .form-group {
+      margin-bottom: 15px;
+    }
+
+    .btn {
+      padding: 10px 16px;
+      border: none;
+      border-radius: 6px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.3s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn-create { background: #48bb78; color: white; }
+    .btn-view { background: #4299e1; color: white; }
+    .btn-action { background: #ed8936; color: white; }
+    .btn-danger { background: #e53e3e; color: white; }
+    .btn-warning { background: #ecc94b; color: white; }
+
+    .btn:hover { opacity: 0.9; transform: translateY(-1px); }
+
+    .response-area {
+      max-height: 500px;
+      overflow-y: auto;
+    }
+
+    .response-item {
+      background: #f7fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 15px;
+      margin-bottom: 10px;
+    }
+
+    .response-header {
+      display: flex;
+      justify-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .response-method {
+      font-weight: bold;
+      font-size: 14px;
+    }
+
+    .status-badge {
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: bold;
+    }
+
+    .status-200 { background: #c6f6d5; color: #22543d; }
+    .status-error { background: #fed7d7; color: #742a2a; }
+    .status-pending { background: #fef5e7; color: #744210; }
+
+    .response-body {
+      background: #2d3748;
+      color: #e2e8f0;
+      padding: 10px;
+      border-radius: 4px;
+      font-family: 'Courier New', monospace;
+      font-size: 12px;
+      white-space: pre-wrap;
+      max-height: 200px;
+      overflow-y: auto;
+    }
+
+    .bid-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .bid-item {
+      background: #f8f9fa;
+      padding: 15px;
+      border-radius: 8px;
+      border: 1px solid #e9ecef;
+    }
+
+    .bid-header {
+      display: flex;
+      justify-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .bid-amount {
+      font-size: 18px;
+      font-weight: bold;
+      color: #28a745;
+    }
+
+    .bid-status {
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: bold;
+    }
+
+    .status-pending { background: #fff3cd; color: #856404; }
+    .status-accepted { background: #d4edda; color: #155724; }
+    .status-rejected { background: #f8d7da; color: #721c24; }
+    .status-countered { background: #cce5ff; color: #004085; }
+
+    .hidden { display: none !important; }
+
+    .loading {
+      opacity: 0.6;
+      pointer-events: none;
+    }
+
+    .quick-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 15px;
+    }
+
+    .quick-actions .btn {
+      font-size: 12px;
+      padding: 6px 12px;
+    }
+
+    @media (max-width: 768px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+
+      .header {
+        flex-direction: column;
+        gap: 10px;
+        text-align: center;
+      }
+    }
+  </style>
+</head>
+<body>
+<!-- Login Screen -->
+<div id="login-screen" class="login-screen">
+  <div class="login-card">
+    <h1>🚗 Bidding Service Tester</h1>
+
+    <div class="role-selector">
+      <div class="role-btn active" data-role="admin">
+        👑 Admin
+      </div>
+      <div class="role-btn" data-role="driver">
+        🚗 Driver
+      </div>
+      <div class="role-btn" data-role="user">
+        👤 User
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label for="username">Username</label>
+      <input type="text" id="username" placeholder="Enter username" value="admin_001">
+    </div>
+
+    <div class="form-group">
+      <label for="participant-select">Or Select Predefined</label>
+      <select id="participant-select">
+        <option value="">-- Select Participant --</option>
+        <option value="admin_001">admin_001 (Admin)</option>
+        <option value="user_001">user_001 (John Passenger)</option>
+        <option value="driver_001">driver_001 (Mike Driver)</option>
+        <option value="driver_002">driver_002 (Sarah Wheeler)</option>
+        <option value="driver_003">driver_003 (Alex Rider)</option>
+      </select>
+    </div>
+
+    <button class="btn-primary" onclick="login()">Login & Start Testing</button>
+  </div>
+</div>
+
+<!-- Main Interface -->
+<div id="main-interface" class="main-interface">
+  <div class="container">
+    <div class="header">
+      <div class="user-info">
+        <div class="user-avatar" id="user-avatar">A</div>
+        <div>
+          <div id="user-name">Admin</div>
+          <div id="user-role" style="font-size: 12px; color: #666;">Administrator</div>
+        </div>
+      </div>
+      <button class="logout-btn" onclick="logout()">Logout</button>
+    </div>
+
+    <div class="tabs">
+      <div class="tab active" data-tab="sessions">📋 Sessions</div>
+      <div class="tab" data-tab="bids">💰 Bidding</div>
+      <div class="tab" data-tab="responses">📊 API Responses</div>
+    </div>
+
+    <div class="grid">
+      <!-- Left Column - Controls -->
+      <div class="card">
+        <!-- Sessions Tab -->
+        <div id="tab-sessions" class="tab-content">
+          <h2>🏢 Session Management</h2>
+
+          <!-- Admin Only: Create Session -->
+          <div id="admin-controls">
+            <div class="form-group">
+              <label>Service Type</label>
+              <select id="service-type">
+                <option value="rideshare">Rideshare</option>
+                <option value="taxi">Taxi</option>
+                <option value="premium">Premium</option>
+              </select>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label>Suggested Fare ($)</label>
+                <input type="number" id="suggested-fare" value="28.00" step="0.01">
+              </div>
+              <div class="form-group">
+                <label>Max Fare ($)</label>
+                <input type="number" id="max-fare" value="50.00" step="0.01">
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label>Session Timeout (min)</label>
+                <input type="number" id="session-timeout" value="10">
+              </div>
+              <div class="form-group">
+                <label>Max Counter Bids</label>
+                <input type="number" id="max-counter-bids" value="3">
+              </div>
+            </div>
+
+            <button class="btn btn-create" onclick="createSession()">
+              ➕ Create Bidding Session
+            </button>
+          </div>
+
+          <!-- Session Controls -->
+          <div style="margin-top: 20px;">
+            <div class="form-group">
+              <label>Session ID</label>
+              <input type="text" id="session-id" placeholder="Enter session ID or create new session">
+            </div>
+
+            <div class="form-row">
+              <button class="btn btn-view" onclick="getSessionDetails()">
+                👀 Get Details
+              </button>
+              <button class="btn btn-view" onclick="getActiveBids()">
+                ⏰ Active Bids
+              </button>
+            </div>
+
+            <div class="form-row" id="admin-session-controls">
+              <button class="btn btn-warning" onclick="extendSession()">
+                🔄 Extend (+5min)
+              </button>
+              <button class="btn btn-danger" onclick="cancelSession()">
+                ❌ Cancel
+              </button>
+            </div>
+          </div>
+
+          <!-- Quick Test Scenarios -->
+          <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid #e2e8f0;">
+            <h3 style="margin-bottom: 15px;">🚀 Quick Scenarios</h3>
+            <div class="quick-actions">
+              <button class="btn btn-create" onclick="runFullFlow()">Full Flow Test</button>
+              <button class="btn btn-view" onclick="simulateDriverView()">Driver Simulation</button>
+              <button class="btn btn-action" onclick="simulateBidWar()">Bid War</button>
+              <button class="btn btn-danger" onclick="testTimeouts()">Test Timeouts</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bidding Tab -->
+        <div id="tab-bids" class="tab-content hidden">
+          <h2>💰 Bid Actions</h2>
+
+          <div class="form-group">
+            <label>Bid ID</label>
+            <input type="text" id="bid-id" placeholder="Select from session details">
+          </div>
+
+          <div class="form-group">
+            <label>Action</label>
+            <select id="bid-action" onchange="toggleCounterAmount()">
+              <option value="ACCEPT">✅ Accept</option>
+              <option value="REJECT">❌ Reject</option>
+              <option value="COUNTER">🔄 Counter</option>
+            </select>
+          </div>
+
+          <div class="form-group hidden" id="counter-amount-group">
+            <label>Counter Amount ($)</label>
+            <input type="number" id="counter-amount" step="0.01" placeholder="25.00">
+          </div>
+
+          <div class="form-group">
+            <label>Message (Optional)</label>
+            <textarea id="bid-message" rows="3" placeholder="Optional message..."></textarea>
+          </div>
+
+          <button class="btn btn-action" onclick="submitBidAction()">
+            🎯 Submit Bid Action
+          </button>
+
+          <!-- Current Bids Display -->
+          <div id="current-bids-display" style="margin-top: 20px;">
+            <h3>Current Active Bids</h3>
+            <div id="bids-list" class="bid-list"></div>
+          </div>
+        </div>
+
+        <!-- API Responses Tab -->
+        <div id="tab-responses" class="tab-content hidden">
+          <h2>📊 API Response Monitor</h2>
+          <button class="btn" onclick="clearResponses()" style="background: #666; color: white; margin-bottom: 15px;">
+            🗑️ Clear History
+          </button>
+          <div id="responses-list"></div>
+        </div>
+      </div>
+
+      <!-- Right Column - Live Data -->
+      <div class="card">
+        <h2>📡 Live Session Data</h2>
+        <div id="live-data-area" class="response-area">
+          <div class="response-item">
+            <p style="text-align: center; color: #666; font-style: italic;">
+              No session data loaded. Create or select a session to begin.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Global state
+  let currentUser = null;
+  let currentRole = 'admin';
+  let currentSessionId = '';
+  let activeBids = [];
+  let responses = [];
+
+  const API_BASE = 'http://localhost:8088/api/v1/bidding';
+
+  // Mock data
+  const MOCK_DATA = {
+    user: {
+      participant_id: "user_001",
+      full_name: "John Passenger",
+      mobile_number: "+1234567890",
+      rating: 4.5,
+      current_latitude: 40.7128,
+      current_longitude: -74.0060,
+      bidding_enabled: true,
+      user_preference: {
+        auto_accept: true,
+        preferred_fare: 25.0,
+        preferred_fare_currency: "USD"
+      }
+    },
+    drivers: [
+      {
+        participant_id: "driver_001",
+        full_name: "Mike Driver",
+        mobile_number: "+1234567891",
+        rating: 4.8,
+        current_latitude: 40.7580,
+        current_longitude: -73.9855,
+        bidding_enabled: true
+      },
+      {
+        participant_id: "driver_002",
+        full_name: "Sarah Wheeler",
+        mobile_number: "+1234567892",
+        rating: 4.6,
+        current_latitude: 40.7505,
+        current_longitude: -73.9934,
+        bidding_enabled: true
+      },
+      {
+        participant_id: "driver_003",
+        full_name: "Alex Rider",
+        mobile_number: "+1234567893",
+        rating: 4.9,
+        current_latitude: 40.7489,
+        current_longitude: -73.9680,
+        bidding_enabled: true
+      }
+    ],
+    locations: {
+      pickup: {
+        latitude: 40.7128,
+        longitude: -74.0060,
+        address: "Times Square, New York, NY",
+        category: "landmark",
+        source: "google_maps",
+        accuracy: "high",
+        place_id: "ChIJmQJIxlVYwokRLgeuocVOGVU"
+      },
+      destination: {
+        latitude: 40.7831,
+        longitude: -73.9712,
+        address: "Central Park, New York, NY",
+        category: "park",
+        source: "google_maps",
+        accuracy: "high",
+        place_id: "ChIJ4zGFAZpYwokRGUGph3Mf37k"
+      }
+    }
+  };
+
+  // Login functionality
+  document.addEventListener('DOMContentLoaded', function() {
+    // Role selector
+    document.querySelectorAll('.role-btn').forEach(btn => {
+      btn.addEventListener('click', function() {
+        document.querySelectorAll('.role-btn').forEach(b => b.classList.remove('active'));
+        this.classList.add('active');
+        currentRole = this.dataset.role;
+
+        // Update username based on role
+        const username = document.getElementById('username');
+        if (currentRole === 'admin') username.value = 'admin_001';
+        else if (currentRole === 'driver') username.value = 'driver_001';
+        else username.value = 'user_001';
+      });
+    });
+
+    // Participant selector
+    document.getElementById('participant-select').addEventListener('change', function() {
+      if (this.value) {
+        document.getElementById('username').value = this.value;
+
+        // Auto-detect role
+        if (this.value.includes('admin')) {
+          currentRole = 'admin';
+          document.querySelector('[data-role="admin"]').click();
+        } else if (this.value.includes('driver')) {
+          currentRole = 'driver';
+          document.querySelector('[data-role="driver"]').click();
+        } else {
+          currentRole = 'user';
+          document.querySelector('[data-role="user"]').click();
+        }
+      }
+    });
+
+    // Tab switching
+    document.querySelectorAll('.tab').forEach(tab => {
+      tab.addEventListener('click', function() {
+        const targetTab = this.dataset.tab;
+        switchTab(targetTab);
+      });
+    });
+  });
+
+  function login() {
+    const username = document.getElementById('username').value.trim();
+    if (!username) {
+      alert('Please enter a username');
+      return;
+    }
+
+    currentUser = {
+      username: username,
+      role: currentRole,
+      participantId: username
+    };
+
+    // Update UI
+    document.getElementById('user-avatar').textContent = username.charAt(0).toUpperCase();
+    document.getElementById('user-name').textContent = username;
+    document.getElementById('user-role').textContent = currentRole.charAt(0).toUpperCase() + currentRole.slice(1);
+
+    // Show/hide role-specific controls
+    const adminControls = document.getElementById('admin-controls');
+    const adminSessionControls = document.getElementById('admin-session-controls');
+
+    if (currentRole === 'admin') {
+      adminControls.style.display = 'block';
+      adminSessionControls.style.display = 'flex';
+    } else {
+      adminControls.style.display = 'none';
+      adminSessionControls.style.display = 'none';
+    }
+
+    // Switch to main interface
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('main-interface').style.display = 'block';
+
+    addResponse('LOGIN', 'Login successful', { user: currentUser }, 200);
+  }
+
+  function logout() {
+    currentUser = null;
+    document.getElementById('login-screen').style.display = 'flex';
+    document.getElementById('main-interface').style.display = 'none';
+    clearResponses();
+  }
+
+  function switchTab(tabName) {
+    // Update tab buttons
+    document.querySelectorAll('.tab').forEach(tab => {
+      tab.classList.remove('active');
+    });
+    document.querySelector(`[data-tab="${tabName}"]`).classList.add('active');
+
+    // Show/hide tab content
+    document.querySelectorAll('.tab-content').forEach(content => {
+      content.classList.add('hidden');
+    });
+    document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+  }
+
+  function toggleCounterAmount() {
+    const action = document.getElementById('bid-action').value;
+    const counterGroup = document.getElementById('counter-amount-group');
+
+    if (action === 'COUNTER') {
+      counterGroup.classList.remove('hidden');
+    } else {
+      counterGroup.classList.add('hidden');
+    }
+  }
+
+  // API Functions
+  async function makeRequest(endpoint, options = {}) {
+    const url = `${API_BASE}${endpoint}`;
+    const method = options.method || 'GET';
+
+    addResponse(method, `${method} ${endpoint}`, 'Loading...', 'PENDING');
+
+    try {
+      const response = await fetch(url, {
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer mock-token-${currentUser.username}`,
+          ...options.headers
+        },
+        ...options
+      });
+
+      const data = await response.json();
+
+      addResponse(method, `${method} ${endpoint}`, data, response.status);
+      updateLiveData(data);
+
+      return data;
+    } catch (error) {
+      addResponse(method, `${method} ${endpoint}`, { error: error.message }, 'ERROR');
+      throw error;
+    }
+  }
+
+  async function createSession() {
+    const payload = {
+      service: {
+        service_type: document.getElementById('service-type').value,
+        service_option: "standard",
+        booking_type: "instant",
+        service_category: "economy",
+        trip_type: "one_way",
+        schedule_type: "now"
+      },
+      trip_details: {
+        trip_id: "trip_" + Date.now(),
+        client_trip_request_id: "req_" + Date.now(),
+        trip_search_id: "search_" + Date.now(),
+        batch_number: "batch_001",
+        seat_capacity: "4",
+        display_name: "Test Ride Session",
+        description: "Generated test session",
+        tags: ["test", "api-testing"],
+        bidding_enabled: true
+      },
+      fare: {
+        actual_suggested_fare: parseFloat(document.getElementById('suggested-fare').value),
+        suggested_fare: parseFloat(document.getElementById('suggested-fare').value),
+        max_fare: parseFloat(document.getElementById('max-fare').value),
+        min_fare: 15.0,
+        increase_steps: "2,5,10",
+        decrease_steps: "1,2,5",
+        currency: "USD"
+      },
+      user: MOCK_DATA.user,
+      drivers: MOCK_DATA.drivers,
+      pickup: MOCK_DATA.locations.pickup,
+      destination: MOCK_DATA.locations.destination,
+      drop: MOCK_DATA.locations.destination,
+      stoppages: [],
+      bidding_config: {
+        session_timeout_minutes: parseInt(document.getElementById('session-timeout').value),
+        participant_timeout_seconds: 30,
+        max_counter_bids: parseInt(document.getElementById('max-counter-bids').value)
+      }
+    };
+
+    try {
+      const result = await makeRequest('/sessions', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+
+      if (result.data && result.data.session_id) {
+        currentSessionId = result.data.session_id;
+        document.getElementById('session-id').value = currentSessionId;
+
+        // Auto-fetch session details
+        setTimeout(() => getSessionDetails(), 1000);
+      }
+    } catch (error) {
+      console.error('Error creating session:', error);
+    }
+  }
+
+  async function getSessionDetails() {
+    const sessionId = document.getElementById('session-id').value.trim();
+    if (!sessionId) {
+      alert('Please enter a session ID');
+      return;
+    }
+
+    currentSessionId = sessionId;
+
+    try {
+      const result = await makeRequest(`/sessions/${sessionId}?participant_id=${currentUser.participantId}`);
+
+      if (result.data && result.data.bids) {
+        activeBids = result.data.bids;
+        updateBidsList();
+      }
+    } catch (error) {
+      console.error('Error getting session details:', error);
+    }
+  }
+
+  async function getActiveBids() {
+    try {
+      const result = await makeRequest(`/active-bids?participant_id=${currentUser.participantId}`);
+
+      if (result.data) {
+        updateLiveData(result.data);
+      }
+    } catch (error) {
+      console.error('Error getting active bids:', error);
+    }
+  }
+
+  async function submitBidAction() {
+    const bidId = document.getElementById('bid-id').value.trim();
+    if (!bidId) {
+      alert('Please enter a bid ID');
+      return;
+    }
+
+    const action = document.getElementById('bid-action').value;
+    const message = document.getElementById('bid-message').value.trim();
+
+    const payload = {
+      action: action,
+      message: message || undefined
+    };
+
+    if (action === 'COUNTER') {
+      const counterAmount = parseFloat(document.getElementById('counter-amount').value);
+      if (isNaN(counterAmount) || counterAmount <= 0) {
+        alert('Please enter a valid counter amount');
+        return;
+      }
+      payload.counter_amount = counterAmount;
+    }
+
+    try {
+      const result = await makeRequest(`/${bidId}?participant_id=${currentUser.participantId}`, {
+        method: 'PUT',
+        body: JSON.stringify(payload)
+      });
+
+      // Clear form
+      document.getElementById('bid-message').value = '';
+      if (action === 'COUNTER') {
+        document.getElementById('counter-amount').value = '';
+      }
+
+      // Refresh session details
+      setTimeout(() => getSessionDetails(), 1000);
+    } catch (error) {
+      console.error('Error submitting bid action:', error);
+    }
+  }
+
+  async function extendSession() {
+    const sessionId = document.getElementById('session-id').value.trim();
+    if (!sessionId) {
+      alert('Please enter a session ID');
+      return;
+    }
+
+    try {
+      await makeRequest(`/sessions/${sessionId}/extend`, {
+        method: 'PUT',
+        body: JSON.stringify({ additional_minutes: 5 })
+      });
+    } catch (error) {
+      console.error('Error extending session:', error);
+    }
+  }
+
+  async function cancelSession() {
+    const sessionId = document.getElementById('session-id').value.trim();
+    if (!sessionId) {
+      alert('Please enter a session ID');
+      return;
+    }
+
+    try {
+      await makeRequest(`/sessions/${sessionId}/cancel`, {
+        method: 'PUT',
+        body: JSON.stringify({ cancellation_reason: "Manual cancellation via API tester" })
+      });
+    } catch (error) {
+      console.error('Error cancelling session:', error);
+    }
+  }
+
+  // Quick Test Scenarios
+  async function runFullFlow() {
+    addResponse('SCENARIO', 'Running full flow test...', 'Starting comprehensive test', 'INFO');
+
+    try {
+      // Create session
+      await createSession();
+      await new Promise(resolve => setTimeout(resolve, 1000));
+
+      // Get session details
+      await getSessionDetails();
+      await new Promise(resolve => setTimeout(resolve, 1000));
+
+      // Get active bids
+      await getActiveBids();
+
+      addResponse('SCENARIO', 'Full flow completed', 'Test completed successfully', 200);
+    } catch (error) {
+      addResponse('SCENARIO', 'Full flow failed', error.message, 'ERROR');
+    }
+  }
+
+  async function simulateDriverView() {
+    if (currentRole === 'driver') {
+      await getActiveBids();
+    } else {
+      addResponse('SCENARIO', 'Driver simulation', 'Switch to driver role to see active bids', 'INFO');
+    }
+  }
+
+  async function simulateBidWar() {
+    addResponse('SCENARIO', 'Simulating bid war...', 'Multiple rapid bid actions', 'INFO');
+
+    if (!currentSessionId || !activeBids.length) {
+      alert('Please create a session and get session details first');
+      return;
+    }
+
+    // Simulate multiple counter-bids
+    const testBid = activeBids[0];
+    if (testBid) {
+      document.getElementById('bid-id').value = testBid.bid_id;
+      document.getElementById('bid-action').value = 'COUNTER';
+      document.getElementById('counter-amount').value = '20.50';
+      document.getElementById('bid-message').value = 'Automated bid war test';
+
+      toggleCounterAmount();
+      await submitBidAction();
+    }
+  }
+
+  async function testTimeouts() {
+    addResponse('SCENARIO', 'Testing timeout scenarios', 'This would test session timeouts in real implementation', 'INFO');
+
+    if (currentSessionId) {
+      await getSessionDetails();
+    }
+  }
+
+  // UI Update Functions
+  function updateBidsList() {
+    const bidsList = document.getElementById('bids-list');
+    bidsList.innerHTML = '';
+
+    if (!activeBids || activeBids.length === 0) {
+      bidsList.innerHTML = '<p style="text-align: center; color: #666; font-style: italic;">No active bids available</p>';
+      return;
+    }
+
+    activeBids.forEach(bid => {
+      const bidElement = document.createElement('div');
+      bidElement.className = 'bid-item';
+
+      const statusClass = `status-${bid.status.toLowerCase()}`;
+      const roleSpecificInfo = currentRole === 'driver' ?
+        `From: ${bid.from_participant_name || bid.from_participant_id}` :
+        `To: ${bid.to_participant_id}`;
+
+      bidElement.innerHTML = `
+                    <div class="bid-header">
+                        <div>
+                            <strong>Bid ID:</strong> ${bid.bid_id}<br>
+                            <small>${roleSpecificInfo}</small>
+                        </div>
+                        <div class="bid-amount">${bid.amount}</div>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <span class="bid-status ${statusClass}">${bid.status}</span>
+                        <button class="btn btn-action" onclick="selectBid('${bid.bid_id}', ${bid.amount})" style="padding: 4px 8px; font-size: 12px;">
+                            Select This Bid
+                        </button>
+                    </div>
+                    ${bid.message ? `<div style="margin-top: 8px; font-style: italic; color: #666;">"${bid.message}"</div>` : ''}
+                    <div style="margin-top: 8px; font-size: 12px; color: #999;">
+                        Created: ${bid.created_at || 'N/A'}
+                        ${bid.estimated_arrival_minutes ? `| ETA: ${bid.estimated_arrival_minutes}min` : ''}
+                    </div>
+                `;
+
+      bidsList.appendChild(bidElement);
+    });
+  }
+
+  function selectBid(bidId, currentAmount) {
+    document.getElementById('bid-id').value = bidId;
+
+    // Auto-suggest counter amount (slightly different)
+    if (currentRole === 'driver') {
+      document.getElementById('counter-amount').value = (currentAmount - 2).toFixed(2);
+    } else {
+      document.getElementById('counter-amount').value = (currentAmount + 3).toFixed(2);
+    }
+
+    // Switch to bidding tab
+    switchTab('bids');
+  }
+
+  function updateLiveData(data) {
+    const liveArea = document.getElementById('live-data-area');
+
+    liveArea.innerHTML = `
+                <div class="response-item">
+                    <div class="response-header">
+                        <span class="response-method">📡 Live Session Data</span>
+                        <span class="status-badge status-200">Updated ${new Date().toLocaleTimeString()}</span>
+                    </div>
+                    <div class="response-body">${JSON.stringify(data, null, 2)}</div>
+                </div>
+            `;
+  }
+
+  function addResponse(method, endpoint, data, status) {
+    const responsesList = document.getElementById('responses-list');
+
+    // Update existing pending request or add new one
+    const existingPending = Array.from(responsesList.children).find(child =>
+      child.querySelector('.response-method').textContent === `${method} ${endpoint}` &&
+      child.querySelector('.status-badge').classList.contains('status-pending')
+    );
+
+    if (existingPending && status !== 'PENDING') {
+      // Update existing pending request
+      const statusBadge = existingPending.querySelector('.status-badge');
+      const responseBody = existingPending.querySelector('.response-body');
+
+      statusBadge.className = `status-badge status-${status === 200 ? '200' : 'error'}`;
+      statusBadge.textContent = status;
+      responseBody.textContent = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
+
+      return;
+    }
+
+    // Create new response item
+    const responseItem = document.createElement('div');
+    responseItem.className = 'response-item';
+
+    const statusClass = status === 200 ? 'status-200' :
+      status === 'PENDING' ? 'status-pending' :
+        status === 'INFO' ? 'status-pending' : 'status-error';
+
+    responseItem.innerHTML = `
+                <div class="response-header">
+                    <span class="response-method">${method} ${endpoint}</span>
+                    <span class="status-badge ${statusClass}">${status}</span>
+                </div>
+                <div style="font-size: 12px; color: #666; margin-bottom: 8px;">
+                    ${new Date().toLocaleTimeString()} | User: ${currentUser?.username || 'System'}
+                </div>
+                <div class="response-body">${typeof data === 'string' ? data : JSON.stringify(data, null, 2)}</div>
+            `;
+
+    responsesList.insertBefore(responseItem, responsesList.firstChild);
+
+    // Keep only last 20 responses
+    while (responsesList.children.length > 20) {
+      responsesList.removeChild(responsesList.lastChild);
+    }
+  }
+
+  function clearResponses() {
+    document.getElementById('responses-list').innerHTML = '';
+    document.getElementById('live-data-area').innerHTML = `
+                <div class="response-item">
+                    <p style="text-align: center; color: #666; font-style: italic;">
+                        Response history cleared. Make API calls to see new responses.
+                    </p>
+                </div>
+            `;
+  }
+
+  // Auto-refresh for live data (optional)
+  let autoRefreshInterval;
+
+  function startAutoRefresh() {
+    if (autoRefreshInterval) clearInterval(autoRefreshInterval);
+
+    autoRefreshInterval = setInterval(() => {
+      if (currentSessionId && currentUser) {
+        getSessionDetails();
+      }
+    }, 10000); // Refresh every 10 seconds
+  }
+
+  function stopAutoRefresh() {
+    if (autoRefreshInterval) {
+      clearInterval(autoRefreshInterval);
+      autoRefreshInterval = null;
+    }
+  }
+
+  // Keyboard shortcuts
+  document.addEventListener('keydown', function(e) {
+    if (e.ctrlKey || e.metaKey) {
+      switch(e.key) {
+        case 'Enter':
+          e.preventDefault();
+          if (document.getElementById('tab-sessions').classList.contains('hidden') === false) {
+            if (currentRole === 'admin') {
+              createSession();
+            } else {
+              getSessionDetails();
+            }
+          } else if (document.getElementById('tab-bids').classList.contains('hidden') === false) {
+            submitBidAction();
+          }
+          break;
+        case '1':
+          e.preventDefault();
+          switchTab('sessions');
+          break;
+        case '2':
+          e.preventDefault();
+          switchTab('bids');
+          break;
+        case '3':
+          e.preventDefault();
+          switchTab('responses');
+          break;
+      }
+    }
+  });
+
+  // Initialize
+  window.addEventListener('beforeunload', function() {
+    stopAutoRefresh();
+  });
+
+  // Show initial help message
+  setTimeout(() => {
+    if (!currentUser) {
+      console.log('🚗 Bidding Service Tester Ready!');
+      console.log('💡 Tips:');
+      console.log('  - Use Ctrl+Enter to execute main actions');
+      console.log('  - Use Ctrl+1/2/3 to switch tabs');
+      console.log('  - Open multiple browser windows to test different roles');
+      console.log('  - Check the console for additional debug info');
+    }
+  }, 1000);
+</script>
+</body>
+</html>

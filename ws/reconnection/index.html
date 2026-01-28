@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>WebSocket Modular Test</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 1000px;
+      margin: 50px auto;
+      padding: 20px;
+    }
+
+    .container {
+      border: 1px solid #ddd;
+      padding: 20px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+    }
+
+    .module-container {
+      display: inline-block;
+      width: 45%;
+      margin: 10px;
+      vertical-align: top;
+    }
+
+    input, button {
+      padding: 10px;
+      margin: 5px;
+      font-size: 14px;
+    }
+
+    button {
+      background: #4CAF50;
+      color: white;
+      border: none;
+      cursor: pointer;
+      border-radius: 4px;
+    }
+
+    button:disabled {
+      background: #ccc;
+    }
+
+    button.activate {
+      background: #2196F3;
+    }
+
+    button.deactivate {
+      background: #f44336;
+    }
+
+    button.disconnect {
+      background: #ff9800;
+    }
+
+    #log {
+      background: #f5f5f5;
+      padding: 15px;
+      margin-top: 20px;
+      border-radius: 4px;
+      max-height: 400px;
+      overflow-y: auto;
+      font-family: monospace;
+      font-size: 12px;
+      white-space: pre-wrap;
+    }
+
+    .status {
+      display: inline-block;
+      padding: 5px 15px;
+      border-radius: 20px;
+      font-weight: bold;
+      margin-left: 10px;
+    }
+
+    .status.connected {
+      background: #4CAF50;
+      color: white;
+    }
+
+    .status.disconnected {
+      background: #f44336;
+      color: white;
+    }
+
+    .module-status {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 15px;
+      font-size: 12px;
+      font-weight: bold;
+      margin-left: 10px;
+    }
+
+    .module-status.active {
+      background: #4CAF50;
+      color: white;
+    }
+
+    .module-status.inactive {
+      background: #ccc;
+      color: #666;
+    }
+
+    .note {
+      background: #fff3cd;
+      border: 1px solid #ffc107;
+      padding: 15px;
+      border-radius: 5px;
+      margin-top: 20px;
+    }
+  </style>
+</head>
+<body>
+
+<h1>WebSocket Modular Architecture Test</h1>
+
+<!-- Connection Section -->
+<div class="container">
+  <h2>Central WebSocket Connection
+    <span id="connectionStatus" class="status disconnected">Disconnected</span>
+  </h2>
+
+  <div>
+    <input type="text" id="serverUrl" value="ws://localhost:8094/ws" style="width: 300px;">
+    <button id="connectBtn" onclick="connectWebSocket()">Connect</button>
+    <button class="disconnect" id="disconnectBtn" onclick="disconnectWebSocket()" disabled>Disconnect</button>
+  </div>
+</div>
+
+<!-- Modules Section -->
+<div class="container">
+  <h2>Modules (Independent Subscription Management)</h2>
+
+  <div class="module-container">
+    <h3>Module 1
+      <span id="module1Status" class="module-status inactive">Inactive</span>
+    </h3>
+    <p style="font-size: 12px; color: #666;">Subscribes to: /queue/user.<strong>testuser1</strong>.test</p>
+    <button class="activate" id="activateModule1" onclick="activateModule1()" disabled>Activate Module 1</button>
+    <button class="deactivate" id="deactivateModule1" onclick="deactivateModule1()" disabled>Deactivate Module 1
+    </button>
+  </div>
+
+  <div class="module-container">
+    <h3>Module 2
+      <span id="module2Status" class="module-status inactive">Inactive</span>
+    </h3>
+    <p style="font-size: 12px; color: #666;">Subscribes to: /queue/user.<strong>testuser2</strong>.test</p>
+    <button class="activate" id="activateModule2" onclick="activateModule2()" disabled>Activate Module 2</button>
+    <button class="deactivate" id="deactivateModule2" onclick="deactivateModule2()" disabled>Deactivate Module 2
+    </button>
+  </div>
+</div>
+
+<!--&lt;!&ndash; Test Instructions &ndash;&gt;-->
+<!--<div class="note">-->
+<!--  <h3>🧪 Test Scenario:</h3>-->
+<!--  <ol>-->
+<!--    <li>Click <strong>Connect</strong> to establish WebSocket connection</li>-->
+<!--    <li>Click <strong>Activate Module 1</strong> → subscribes to testuser1</li>-->
+<!--    <li>Click <strong>Activate Module 2</strong> → subscribes to testuser2</li>-->
+<!--    <li>Send messages from backend to both users → both should receive</li>-->
+<!--    <li><strong>Stop Spring Boot</strong> → Connection will auto-reconnect in 5s</li>-->
+<!--    <li>Both modules should <strong>auto-restore subscriptions</strong> ✅</li>-->
+<!--    <li>Click <strong>Deactivate Module 1</strong> → only Module 2 receives messages</li>-->
+<!--    <li>Stop Spring Boot again → Only Module 2 should restore subscription</li>-->
+<!--  </ol>-->
+<!--</div>-->
+
+<!-- Logs Section -->
+<div class="container">
+  <h3>Logs</h3>
+  <button onclick="clearLog()" style="background: #666;">Clear Log</button>
+  <div id="log"></div>
+</div>
+
+<!-- Load STOMP library first -->
+<script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.0.0/bundles/stomp.umd.min.js"></script>
+
+<!-- Load our modules -->
+<script type="module">
+  import {
+    initializeWebSocket,
+    disconnectWebSocket as disconnect,
+    setLogFunction
+  } from './websocket-client.js';
+
+  import * as Module1 from './module1.js';
+  import * as Module2 from './module2.js';
+
+  // Make functions globally available
+  window.connectWebSocket = connectWebSocket;
+  window.disconnectWebSocket = disconnectWebSocket;
+  window.activateModule1 = activateModule1;
+  window.deactivateModule1 = deactivateModule1;
+  window.activateModule2 = activateModule2;
+  window.deactivateModule2 = deactivateModule2;
+
+  // Set up logging
+  setLogFunction((message, type) => {
+    log(message, type);
+  });
+
+  // Initialize modules with message callbacks
+  Module1.init((username, message) => {
+    log(`📨 [Module 1] Received from ${username}: ${message}`, 'success');
+  });
+
+  Module2.init((username, message) => {
+    log(`📨 [Module 2] Received from ${username}: ${message}`, 'success');
+  });
+
+  // Connect to WebSocket
+  function connectWebSocket() {
+    const serverUrl = document.getElementById('serverUrl').value;
+    log('Connecting to: ' + serverUrl, 'info');
+
+    initializeWebSocket(serverUrl);
+
+    // Update UI
+    setTimeout(() => {
+      document.getElementById('connectionStatus').className = 'status connected';
+      document.getElementById('connectionStatus').textContent = 'Connected';
+      document.getElementById('connectBtn').disabled = true;
+      document.getElementById('disconnectBtn').disabled = false;
+      document.getElementById('activateModule1').disabled = false;
+      document.getElementById('activateModule2').disabled = false;
+    }, 1000);
+  }
+
+  // Disconnect from WebSocket
+  function disconnectWebSocket() {
+    disconnect();
+
+    document.getElementById('connectionStatus').className = 'status disconnected';
+    document.getElementById('connectionStatus').textContent = 'Disconnected';
+    document.getElementById('connectBtn').disabled = false;
+    document.getElementById('disconnectBtn').disabled = true;
+    document.getElementById('activateModule1').disabled = true;
+    document.getElementById('activateModule2').disabled = true;
+    document.getElementById('deactivateModule1').disabled = true;
+    document.getElementById('deactivateModule2').disabled = true;
+  }
+
+  // Module 1 controls
+  function activateModule1() {
+    Module1.activate();
+    updateModuleStatus(1);
+    document.getElementById('deactivateModule1').disabled = false;
+    log('[Module 1] ✅ Activated and subscribed to testuser1', 'success');
+  }
+
+  function deactivateModule1() {
+    Module1.deactivate();
+    updateModuleStatus(1);
+    document.getElementById('deactivateModule1').disabled = true;
+    log('[Module 1] ❌ Deactivated and unsubscribed', 'info');
+  }
+
+  // Module 2 controls
+  function activateModule2() {
+    Module2.activate();
+    updateModuleStatus(2);
+    document.getElementById('deactivateModule2').disabled = false;
+    log('[Module 2] ✅ Activated and subscribed to testuser2', 'success');
+  }
+
+  function deactivateModule2() {
+    Module2.deactivate();
+    updateModuleStatus(2);
+    document.getElementById('deactivateModule2').disabled = true;
+    log('[Module 2] ❌ Deactivated and unsubscribed', 'info');
+  }
+
+  // Update module status badge
+  function updateModuleStatus(moduleNumber) {
+    const isActive = moduleNumber === 1 ? Module1.isModuleActive() : Module2.isModuleActive();
+    const statusEl = document.getElementById(`module${moduleNumber}Status`);
+
+    if (isActive) {
+      statusEl.className = 'module-status active';
+      statusEl.textContent = 'Active';
+    } else {
+      statusEl.className = 'module-status inactive';
+      statusEl.textContent = 'Inactive';
+    }
+  }
+
+  // Logging
+  function log(message, type = 'info') {
+    const logDiv = document.getElementById('log');
+    const timestamp = new Date().toLocaleTimeString();
+    const color = type === 'error' ? 'red' : type === 'success' ? 'green' : 'blue';
+    logDiv.innerHTML += `<div style="color: ${color}">[${timestamp}] ${message}</div>`;
+    logDiv.scrollTop = logDiv.scrollHeight;
+  }
+
+  window.clearLog = function () {
+    document.getElementById('log').innerHTML = '';
+  };
+</script>
+
+</body>
+</html>

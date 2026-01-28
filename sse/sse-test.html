@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>SSE Test</title>
+</head>
+<body>
+<h1>SSE Test Client</h1>
+<button onclick="startListening()">Start Listening</button>
+<button onclick="stopListening()">Stop</button>
+<div id="messages"></div>
+
+<script>
+  let eventSource = null;
+
+  function startListening() {
+    // Create SSE connection
+    eventSource = new EventSource('http://localhost:8080/sse/stream');
+
+    // Listen for messages
+    eventSource.onmessage = function(event) {
+      console.log('Received:', event.data);
+      addMessage(event.data);
+    };
+
+    eventSource.onerror = function(error) {
+      console.error('SSE Error:', error);
+    };
+  }
+
+  function stopListening() {
+    if (eventSource) {
+      eventSource.close();
+      console.log('Connection closed');
+    }
+  }
+
+  function addMessage(message) {
+    const div = document.getElementById('messages');
+    div.innerHTML += '<p>' + new Date().toLocaleTimeString() + ': ' + message + '</p>';
+  }
+</script>
+</body>
+</html>
